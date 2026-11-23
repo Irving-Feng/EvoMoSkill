@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from evomoskill.data_integrity import assert_disjoint_splits, load_items
 from evomoskill.release import checkout_root, release_root
 
 if TYPE_CHECKING:
@@ -48,35 +49,11 @@ def _load_repo_env() -> None:
 
 
 def _load_items(split_dir: str, split: str = "train") -> list[dict]:
-    path = os.path.join(os.path.abspath(split_dir), split, "items.json")
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+    return load_items(split_dir, split)
 
 
 def _assert_disjoint_train_val(train_items: list[dict], val_items: list[dict]) -> None:
-    """Reject exact episode reuse between optimization and model selection."""
-    def episode_keys(items: list[dict], split: str) -> set[tuple[str, int] | str]:
-        keys = set()
-        for item in items:
-            if item.get("task") is not None and item.get("variation") is not None:
-                key = (str(item["task"]), int(item["variation"]))
-            else:
-                key = str(item.get("id") or item.get("gamefile") or "")
-            if not key:
-                raise ValueError(f"{split} item is missing an episode id")
-            if key in keys:
-                raise ValueError(f"duplicate episode within {split}: {key}")
-            keys.add(key)
-        return keys
-
-    train_keys = episode_keys(train_items, "train")
-    val_keys = episode_keys(val_items, "val")
-    overlap = sorted(train_keys & val_keys, key=str)
-    if overlap:
-        preview = ", ".join(map(str, overlap[:5]))
-        raise ValueError(
-            f"train/validation episode overlap is forbidden ({len(overlap)} shared): {preview}"
-        )
+    assert_disjoint_splits((("train", train_items), ("validation", val_items)))
 
 
 def main() -> int:
@@ -185,10 +162,12 @@ def main() -> int:
         cfg.target_base_url = os.environ["EVOMOSKILL_TARGET_BASE_URL"]
     if os.environ.get("EVOMOSKILL_OPTIMIZER_MODEL"):
         cfg.optimizer_model = os.environ["EVOMOSKILL_OPTIMIZER_MODEL"]
-    for _f, _e in (("workers", "EVOMOSKILL_WORKERS"),
-                   ("max_api_workers", "EVOMOSKILL_API_WORKERS"),
-                   ("analyst_workers", "EVOMOSKILL_ANALYST_WORKERS")):
-        if os.environ.get(_e):
+    for _f, _e, _explicit in (
+            ("workers", "EVOMOSKILL_WORKERS", args.workers),
+            ("max_api_workers", "EVOMOSKILL_API_WORKERS", args.max_api_workers),
+            ("analyst_workers", "EVOMOSKILL_ANALYST_WORKERS",
+             args.max_api_workers)):
+        if os.environ.get(_e) and not _explicit:
             setattr(cfg, _f, int(os.environ[_e]))
 
 
@@ -282,12 +261,7 @@ def main() -> int:
     val_items: list[dict] = []
     val_path = os.path.join(os.path.abspath(cfg.split_dir), "val", "items.json")
     if os.path.exists(val_path):
-        try:
-            with open(val_path, encoding="utf-8") as f:
-                val_items = json.load(f)
-        except Exception as e:
-            print(f"  [warn] failed to load val split ({e}) — gate falls back to "
-                  "per-epoch random train partition", file=sys.stderr)
+        val_items = _load_items(cfg.split_dir, "val")
     if _is_sw:
 
 
@@ -328,6 +302,12 @@ def main() -> int:
         print(f"  [spreadsheetbench] families in train: {_fam_n} "
               f"data_root={cfg.sb_data_root}", flush=True)
     _assert_disjoint_train_val(train_items, val_items)
+    split_root = os.path.abspath(os.path.expanduser(cfg.split_dir))
+    final_test_path = os.path.join(split_root, "test", "items.json")
+    if os.path.isfile(final_test_path):
+        assert_disjoint_splits((("train", train_items),
+                                ("validation", val_items),
+                                ("final_test", _load_items(split_root, "test"))))
     if cfg.smoke:
         train_items = train_items[:24]
 
@@ -335,13 +315,7 @@ def main() -> int:
           f"val_items={len(val_items)} (gate)", flush=True)
 
     os.makedirs(cfg.out_root, exist_ok=True)
-    with open(os.path.join(cfg.out_root, "config.json"), "w") as f:
-        public_config = cfg.to_dict()
-        for secret_key in ("target_api_key", "optimizer_api_key"):
-            if public_config.get(secret_key):
-                public_config[secret_key] = "***REDACTED***"
-        json.dump(public_config, f, ensure_ascii=False, indent=2)
-
+    # The trainer validates any previous effective config before replacing it.
     trainer = EvoMoSkillTrainer(cfg, train_items, val_items=val_items)
     summary = trainer.train()
     print(f"\n  [done] {json.dumps(summary, ensure_ascii=False)}", flush=True)

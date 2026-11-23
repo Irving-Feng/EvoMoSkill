@@ -101,27 +101,31 @@ def assign_lessons(lessons: list[dict], library: SkillLibrary, cfg) -> dict:
     shared: list[dict] = []
     new: list[dict] = []
     drop: list[dict] = []
+    records: list[dict | None] = [None] * len(tasks_args)
     with ThreadPoolExecutor(max_workers=cfg.analyst_workers) as ex:
-        futs = {ex.submit(_assign_one, a): a for a in tasks_args}
+        futs = {ex.submit(_assign_one, a): i for i, a in enumerate(tasks_args)}
         for fut in as_completed(futs):
             try:
-                r = fut.result()
+                records[futs[fut]] = fut.result()
             except Exception:
-                continue
-            a = r["assignment"]
-            if a == "shared":
-                shared.append(r)
-            elif a == "drop":
-                drop.append(r)
-            elif a == "new":
+                records[futs[fut]] = None
+    for r in records:
+        if r is None:
+            continue
+        a = r["assignment"]
+        if a == "shared":
+            shared.append(r)
+        elif a == "drop":
+            drop.append(r)
+        elif a == "new":
+            new.append(r)
+        elif a.startswith("routed:"):
+            rid = a.split(":", 1)[1].strip()
+            if library.by_id(rid) is not None:
+                r["target_routed_id"] = rid
+                routed[rid].append(r)
+            else:
                 new.append(r)
-            elif a.startswith("routed:"):
-                rid = a.split(":", 1)[1].strip()
-                if library.by_id(rid) is not None:
-                    r["target_routed_id"] = rid
-                    routed[rid].append(r)
-                else:
-                    new.append(r)
     print(f"    [route done] shared={len(shared)} routed_channels={dict({k:len(v) for k,v in routed.items()})} "
           f"new={len(new)} drop={len(drop)}", flush=True)
     return {"shared": shared, "routed": dict(routed), "new": new, "drop": drop}

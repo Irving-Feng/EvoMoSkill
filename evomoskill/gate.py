@@ -586,7 +586,7 @@ def _evaluate_fused(*, candidate_pkg, library, cfg, router, roles, epoch_dir,
                                           os.path.join(epoch_dir, f"{out_sub}_basefill"))
                 ledger[lb_key] += len(miss)
                 if store is not None:
-                    store.record_run(library, miss, epoch)
+                    store.record_run(library, miss, epoch, tasks=missing)
                 old = old + list(miss)
             clone = library.eval_clone(shared_override=sh_ov,
                                        routed_overrides=ro_ov, add_routed=add_rt)
@@ -1242,6 +1242,7 @@ def _evaluate_fused_p34(*, candidate_pkg, library, cfg, router, roles, epoch_dir
             trials = [[valid[str(it["id"])][k_i] for it in items
                        if str(it["id"]) in valid] for k_i in range(K)]
         if missing:
+            fresh_trials: list[list[dict]] = []
             for k_i in range(K):
                 d = os.path.join(epoch_dir, f"{out_tag}_base_k{k_i}")
                 os.makedirs(d, exist_ok=True)
@@ -1252,13 +1253,14 @@ def _evaluate_fused_p34(*, candidate_pkg, library, cfg, router, roles, epoch_dir
                         subset_gamefiles=[str(it["gamefile"]) for it in missing])
                 else:
                     res = _run_fresh_env(missing, library, router, cfg, d)
+                fresh_trials.append(res)
                 ledger["baseline"] += len(res)
                 if len(trials) <= k_i:
                     trials.append(res)
                 else:
                     trials[k_i] = trials[k_i] + res
             if store is not None:
-                store.record_trials(library, trials, epoch)
+                store.record_trials(library, fresh_trials, epoch, tasks=missing)
         return trials
 
     def _stage_pass_k(items, sh_ov, ro_ov, add_rt, out_tag, lb_key, lc_key):
@@ -1842,6 +1844,7 @@ def _birth_ab_verdict(*, nc: dict, library, cfg, router, pool: list[dict],
             old_trials = [[valid[str(it["id"])][k_i] for it in fam_items
                            if str(it["id"]) in valid] for k_i in range(K)]
         if missing:
+            fresh_trials: list[list[dict]] = []
             for k_i in range(K):
                 d = os.path.join(epoch_dir, f"{tag}_base_k{k_i}")
                 os.makedirs(d, exist_ok=True)
@@ -1852,13 +1855,14 @@ def _birth_ab_verdict(*, nc: dict, library, cfg, router, pool: list[dict],
                                              str(it["gamefile"]) for it in missing])
                 else:
                     res = _run_fresh_env(missing, library, router, cfg, d)
+                fresh_trials.append(res)
                 ledger["baseline"] += len(res)
                 if len(old_trials) <= k_i:
                     old_trials.append(res)
                 else:
                     old_trials[k_i] = old_trials[k_i] + res
             if store is not None:
-                store.record_trials(library, old_trials, epoch)
+                store.record_trials(library, fresh_trials, epoch, tasks=missing)
         old_trials = _restrict_trials(old_trials, fam_ids)
 
     clone = library.eval_clone(
@@ -1926,7 +1930,6 @@ def _evaluate_cold_start_v4(*, candidate_pkg, library, cfg, router, pool,
                             epoch_dir, skipped_unchanged, shared_override,
                             add_routed) -> GateResult:
     """Implementation of evaluate cold start v4."""
-    from .baseline_store import BaselineStore
     K = max(1, int(getattr(cfg, "gate_trials_k", 1) or 1))
     temp = getattr(cfg, "gate_temperature", None)
     tau_global = float(getattr(cfg, "tau_global", 3.0))
@@ -1976,8 +1979,6 @@ def _evaluate_cold_start_v4(*, candidate_pkg, library, cfg, router, pool,
         else (library.shared.content or "")
 
 
-    store = BaselineStore(library.out_root) \
-        if getattr(cfg, "gate_baseline_memo", False) else None
     acc_new: list[dict] = []
     base_trials = trials_shared if (shared_acc and trials_shared is not None) \
         else trials_empty
@@ -2012,8 +2013,6 @@ def _evaluate_cold_start_v4(*, candidate_pkg, library, cfg, router, pool,
         ledger["candidate"] += K * len(pool)
         committed_runs = [(commit_clone, [list(t) for t in trials_commit])]
         committed_trials = (commit_clone, trials_commit)
-        if store is not None:
-            store.record_trials(commit_clone, trials_commit, 0)
     fam_commit = {}
     tab_commit: dict = {}
     if committed_trials is not None:
@@ -2083,6 +2082,7 @@ def _family_section_verdict(*, library, cfg, router, pool, epoch_dir, env,
         old_trials = [[valid[str(it["id"])][k_i] for it in probe
                        if str(it["id"]) in valid] for k_i in range(K)]
     if missing:
+        fresh_trials: list[list[dict]] = []
         for k_i in range(K):
             d = os.path.join(epoch_dir, f"famsec_base_k{k_i}")
             os.makedirs(d, exist_ok=True)
@@ -2093,13 +2093,14 @@ def _family_section_verdict(*, library, cfg, router, pool, epoch_dir, env,
                                          str(it["gamefile"]) for it in missing])
             else:
                 res = _run_fresh_env(missing, library, router, cfg, d)
+            fresh_trials.append(res)
             ledger["baseline"] += len(res)
             if len(old_trials) <= k_i:
                 old_trials.append(res)
             else:
                 old_trials[k_i] = old_trials[k_i] + res
         if store is not None:
-            store.record_trials(library, old_trials, epoch)
+            store.record_trials(library, fresh_trials, epoch, tasks=missing)
     clone = library.eval_clone(shared_override=shared_override)
     new_trials: list[list[dict]] = []
     for k_i in range(K):
@@ -2536,15 +2537,17 @@ def _stage_split(pool: list[dict], stage1_ids: set[str] | None,
     return pool[:half], pool[half:]
 
 
-def _run_fresh_env(items, library, router, cfg, out_dir):
+def _run_fresh_env(items, library, router, cfg, out_dir, temperature=None):
     """Run `items` on a dedicated env built for exactly these gamefiles —
     rollout_on_env runs EVERY gamefile in the manager, so a subset of a bigger
     env would bill the whole pool."""
     env = build_env_for_items(items, len(items), cfg.seed)
     try:
         os.makedirs(out_dir, exist_ok=True)
-        return rollout_on_env(env, items, library=library, router=router,
-                              cfg=cfg, out_dir=out_dir)
+        return rollout_on_env(
+            env, items, library=library, router=router, cfg=cfg, out_dir=out_dir,
+            temperature=(getattr(cfg, "gate_temperature", None)
+                         if temperature is None else temperature))
     finally:
         close_env(env)
 
@@ -3119,10 +3122,7 @@ def _v5_k_trials(lib, items, K: int, temp, out_prefix: str, env, cfg,
                                  subset_gamefiles=[str(it["gamefile"])
                                                    for it in items])
         else:
-            res = _run_fresh_env(items, lib, router, cfg, d)
-
-
-
+            res = _run_fresh_env(items, lib, router, cfg, d, temperature=temp)
 
 
         _v15_tag_violations(res, d, cfg)
@@ -3197,7 +3197,7 @@ def _ood_probe_check(lib_base, lib_cand, ood_items: list[dict], cfg,
                                    router, epoch_dir, epoch,
                                    family=family)
 
-    rng = random.Random(epoch * 1000 + 42)
+    rng = random.Random(epoch * 1000 + int(cfg.seed))
     probe = rng.sample(pool, min(cfg.ood_probe_per_check, len(pool)))
     probe_ids = [str(it.get("id")) for it in probe]
 
@@ -3377,7 +3377,7 @@ def evaluate_family_ratchet(*, base_lib, cand_lib, items, cfg, router,
         else:
             old_trials = fresh
         if store is not None:
-            store.record_trials(base_lib, old_trials, epoch)
+            store.record_trials(base_lib, fresh, epoch, tasks=missing)
 
     new_trials = _v5_k_trials(cand_lib, items, K, temp,
                               os.path.join(epoch_dir, f"{tag}_cand"),

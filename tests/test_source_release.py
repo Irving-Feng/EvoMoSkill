@@ -109,13 +109,15 @@ class TestSourceRelease(unittest.TestCase):
             for shard in shards:
                 shard.touch()
             datasets = mock.Mock()
-            args = ["materialize", "--local-data-dir", tmp, "--output-dir", tmp]
+            args = ["materialize", "--local-data-dir", tmp,
+                    "--output-dir", str(Path(tmp).parent / "materialized")]
             with mock.patch.dict(sys.modules, {"datasets": datasets}), \
                     mock.patch.object(sys, "argv", args), \
                     mock.patch.object(materializer, "materialize_searchqa_splits"):
                 materializer.main()
             datasets.load_dataset.assert_called_once_with(
                 "parquet", data_files={"train": list(map(str, shards))},
+                download_mode="force_redownload",
             )
 
     def test_manifest_episode_ids_are_unique_and_disjoint(self):
@@ -181,6 +183,23 @@ class TestSourceRelease(unittest.TestCase):
         cold = EvoMoSkillConfig()
         self.assertEqual(sb_v4.load_seed_manual(cold), "")
         self.assertEqual(sb_v4.load_template_bank(cold.sb_template_bank), [])
+
+    def test_packaged_alfworld_holdout_supports_custom_splits(self):
+        from evomoskill.trainer import EvoMoSkillTrainer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            custom_split = Path(tmp) / "custom-split"
+            cfg = EvoMoSkillConfig(
+                skillopt_dir=str(ROOT),
+                split_dir=str(custom_split),
+                out_root=str(Path(tmp) / "out"),
+                ood_probe=True,
+                ood_probe_source="holdout_split",
+            )
+            trainer = EvoMoSkillTrainer(cfg, [], [])
+            holdout = ROOT / "data/manifests/alfworld_skilldelta_holdout/test/items.json"
+            expected = json.loads(holdout.read_text(encoding="utf-8"))
+            self.assertEqual(len(trainer._ood_probe_pool), len(expected))
 
     def test_officeqa_custom_search_requires_an_explicit_url(self):
         import os

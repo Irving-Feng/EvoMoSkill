@@ -33,9 +33,13 @@ import glob
 import json
 import os
 import random
+import tempfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
+
+from evomoskill.data_integrity import items_sha256, load_items
+from evomoskill.library import atomic_write_json, fsync_directory
 
 
 @dataclass(slots=True)
@@ -322,10 +326,7 @@ class SplitDataLoader(BaseDataLoader):
         return _load_json_or_jsonl(data_path)
 
     def write_split_items(self, split_path: str, items: list[dict]) -> None:
-        os.makedirs(split_path, exist_ok=True)
-        out_path = os.path.join(split_path, "items.json")
-        with open(out_path, "w", encoding="utf-8") as f:
-            json.dump(items, f, ensure_ascii=False, indent=2)
+        atomic_write_json(os.path.join(split_path, "items.json"), items)
 
     def _materialize_ratio_split(self, cfg: dict) -> str:
         data_path = os.path.abspath(str(self.data_path or "").strip())
@@ -349,8 +350,35 @@ class SplitDataLoader(BaseDataLoader):
         test_items = shuffled[train_n + val_n: train_n + val_n + test_n]
 
         split_dir = self._resolve_split_output_dir(cfg)
+        source_hash = items_sha256(items)
+        if os.path.lexists(split_dir):
+            if os.path.islink(split_dir) or not os.path.isdir(split_dir):
+                raise ValueError(f"split output is not a regular directory: {split_dir}")
+            if any(os.scandir(split_dir)):
+                manifest_path = os.path.join(split_dir, "split_manifest.json")
+                try:
+                    with open(manifest_path, encoding="utf-8") as f:
+                        previous = json.load(f)
+                    compatible = (
+                        previous.get("source_items_sha256") == source_hash
+                        and previous.get("split_ratio") == self.split_ratio
+                        and previous.get("split_seed") == self.split_seed)
+                    if compatible:
+                        for name in SPLIT_NAMES:
+                            load_items(split_dir, name)
+                except (OSError, ValueError, json.JSONDecodeError) as exc:
+                    raise ValueError(
+                        f"existing split generation is unreadable: {split_dir}") from exc
+                if not compatible:
+                    raise FileExistsError(
+                        "ratio-split generations are immutable; choose a new "
+                        f"split_output_dir for changed inputs: {split_dir}")
+                return split_dir
+            os.rmdir(split_dir)
+
         manifest = {
             "source_data_path": data_path,
+            "source_items_sha256": source_hash,
             "split_mode": "ratio",
             "split_ratio": self.split_ratio,
             "split_seed": self.split_seed,
@@ -359,13 +387,28 @@ class SplitDataLoader(BaseDataLoader):
                 "val": len(val_items),
                 "test": len(test_items),
             },
+            "split_sha256": {
+                "train": items_sha256(train_items),
+                "val": items_sha256(val_items),
+                "test": items_sha256(test_items),
+            },
         }
-        os.makedirs(split_dir, exist_ok=True)
-        self.write_split_items(os.path.join(split_dir, "train"), train_items)
-        self.write_split_items(os.path.join(split_dir, "val"), val_items)
-        self.write_split_items(os.path.join(split_dir, "test"), test_items)
-        with open(os.path.join(split_dir, "split_manifest.json"), "w", encoding="utf-8") as f:
-            json.dump(manifest, f, ensure_ascii=False, indent=2)
+        parent = os.path.dirname(split_dir)
+        os.makedirs(parent, exist_ok=True)
+        with tempfile.TemporaryDirectory(
+                prefix=f".{os.path.basename(split_dir)}.staging-", dir=parent) as temp_dir:
+            staging_dir = os.path.join(temp_dir, "output")
+            os.mkdir(staging_dir)
+            self.write_split_items(os.path.join(staging_dir, "train"), train_items)
+            self.write_split_items(os.path.join(staging_dir, "val"), val_items)
+            self.write_split_items(os.path.join(staging_dir, "test"), test_items)
+            atomic_write_json(os.path.join(staging_dir, "split_manifest.json"), manifest)
+            for name in SPLIT_NAMES:
+                load_items(staging_dir, name)
+            if os.path.isdir(split_dir):
+                os.rmdir(split_dir)
+            os.replace(staging_dir, split_dir)
+            fsync_directory(parent)
         print(
             f"  [{type(self).__name__}] generated ratio split {self.split_ratio} "
             f"at {split_dir} from {data_path}"

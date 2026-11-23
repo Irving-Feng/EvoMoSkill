@@ -10,6 +10,11 @@
     "val": 200,
     "test": 1400
   },
+  "split_sha256": {
+    "train": "bb307b65aa9af94d551302663fbce816e1f4ec4c1b9974e94b0b1925003ac9eb",
+    "val": "bdff9a071b99ecba5eb4432dc785dbac2eea48110ededa998a82d1d2d6bfeb32",
+    "test": "b572ebe8b05c091a4cdfa5adbe5a2d32a9f0ecba15893680822696fc2d29fa8a"
+  },
   "item_fields": [
     "id"
   ],

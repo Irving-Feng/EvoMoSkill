@@ -5,6 +5,7 @@ import json
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
 
 from skillopt.model import chat_optimizer
 from skillopt.utils import extract_json
@@ -45,12 +46,16 @@ def _expert_family(library: SkillLibrary, rid: str) -> str:
 
 
 class Router:
-    def __init__(self, cfg):
+    def __init__(self, cfg, *, read_only: bool = False):
         self.cfg = cfg
+        self.read_only = bool(read_only)
         self._system = load_prompt("router_top1")
 
         self._jsonl_path: str | None = None
         self._jsonl_lock = threading.Lock()
+        self._state_lock = threading.RLock()
+        self._route_locks_guard = threading.Lock()
+        self._route_locks: dict[tuple[int, str], list] = {}
 
 
         self.current_epoch: int = 0
@@ -59,6 +64,27 @@ class Router:
         """Implementation of set jsonl."""
         self._jsonl_path = path
 
+
+    @contextmanager
+    def _route_lock(self, library: SkillLibrary, key: str):
+        lock_key = (id(library), key)
+        with self._route_locks_guard:
+            entry = self._route_locks.get(lock_key)
+            if entry is None:
+                entry = [threading.Lock(), 0]
+                self._route_locks[lock_key] = entry
+            entry[1] += 1
+            lock = entry[0]
+        try:
+            with lock:
+                yield
+        finally:
+            with self._route_locks_guard:
+                current = self._route_locks.get(lock_key)
+                if current is entry:
+                    current[1] -= 1
+                    if current[1] == 0:
+                        self._route_locks.pop(lock_key, None)
 
     def route_top1(self, goal: str, library: SkillLibrary, cfg=None,
                    *, log_entry: list[dict] | None = None,
@@ -71,32 +97,34 @@ class Router:
         rid = self._transform_adjective_guard(goal, library, cfg)
         if rid is not None:
             source = "guard"
+        elif cfg.router_cache:
+            # Serialize only identical goals on the same library. The cached
+            # sentinel "none" is a hit, not a reason to repeat an LLM call.
+            with self._route_lock(library, key):
+                if key in library.router_cache:
+                    cached = library.router_cache[key]
+                    rid = None if cached == "none" else cached
+                    source = "cache"
+                else:
+                    rid, source = self._route(goal, library, cfg)
+                    cacheable = source != "llm_error_fallback"
+                    if rid is None:
+                        vf = self._vacuum_fallback(goal, library, cfg)
+                        if vf is not None:
+                            rid, source = vf, "vacuum_fallback"
+                    if cacheable and not self.read_only:
+                        library.cache_route(key, rid)
         else:
-            cached = (library.lookup_cached_route(key)
-                      if cfg.router_cache else None)
-            if cached is not None:
-                rid, source = cached, "cache"
-            else:
-                rid, source = self._route(goal, library, cfg)
-
-
-
-
-                if rid is None:
-                    vf = self._vacuum_fallback(goal, library, cfg)
-                    if vf is not None:
-                        rid, source = vf, "vacuum_fallback"
-
-
-
-
-
-                if cfg.router_cache and rid is not None:
-                    library.cache_route(key, rid)
-        if rid:
-            r = library.by_id(rid)
-            if r is not None:
-                r.routing_hits += 1
+            rid, source = self._route(goal, library, cfg)
+            if rid is None:
+                vf = self._vacuum_fallback(goal, library, cfg)
+                if vf is not None:
+                    rid, source = vf, "vacuum_fallback"
+        with self._state_lock:
+            if rid and not self.read_only:
+                r = library.by_id(rid)
+                if r is not None:
+                    r.routing_hits += 1
         entry = {
             "task_id": task_id, "goal": goal, "gt_task_type": task_type,
             "routed_id": rid, "source": source,
@@ -112,13 +140,14 @@ class Router:
             except Exception:  # noqa: BLE001 — observability never breaks routing
                 pass
 
-        if task_id:
-            library.record_assignment(
-                task_id, goal, task_type, rid,
-                epoch=(int(getattr(self, "current_epoch", 0))
-                       if getattr(cfg, "v13_attr_family_field", False)
-                       else cfg.seed),
-                conf=1.0)
+        if task_id and not self.read_only:
+            with self._state_lock:
+                library.record_assignment(
+                    task_id, goal, task_type, rid,
+                    epoch=(int(getattr(self, "current_epoch", 0))
+                           if getattr(cfg, "v13_attr_family_field", False)
+                           else cfg.seed),
+                    conf=1.0)
         return rid
 
     def purge_guard_conflicts(self, library: SkillLibrary, cfg=None) -> int:
@@ -249,7 +278,7 @@ class Router:
                 if allow_abstain and (not rid or rid == "none"):
                     return None, "llm_none"
         except Exception:
-            pass
+            return self._lexical(goal, library), "llm_error_fallback"
         return self._lexical(goal, library), "lexical"
 
 
@@ -322,10 +351,12 @@ class Router:
 
     def _knn(self, goal: str, library: SkillLibrary, k: int = 5) -> str | None:
         toks = tokenize(goal)
-        if not toks or not library.assignments:
+        with self._state_lock:
+            assignments = [dict(assignment) for assignment in library.assignments]
+        if not toks or not assignments:
             return None
         scored = []
-        for a in library.assignments:
+        for a in assignments:
             if not a.get("routed_id"):
                 continue
             at = tokenize(a.get("task_desc") or "")

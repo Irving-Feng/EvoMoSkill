@@ -8,6 +8,7 @@ ablation/routing diagnostics, not comparisons with external methods.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import sys
@@ -16,12 +17,9 @@ from pathlib import Path
 
 
 def _load_items(split_dir: str) -> list[dict]:
-    with open(os.path.join(os.path.abspath(split_dir), "test", "items.json"),
-              encoding="utf-8") as f:
-        items = json.load(f)
+    from evomoskill.data_integrity import assert_disjoint_splits, load_items, safe_task_id
+    items = load_items(split_dir, "test")
     if _BENCH == "scienceworld":
-
-
         for it in items:
             it.setdefault("gamefile", str(it.get("id") or ""))
     if _BENCH == "searchqa":
@@ -46,10 +44,45 @@ def _load_items(split_dir: str) -> list[dict]:
             it["task_type"] = ("cell_level" if "cell" in _itl
                                else "sheet_level" if "sheet" in _itl
                                else "other")
+    for item in items:
+        safe_task_id(item.get("id"))
+    assert_disjoint_splits((("evaluation", items),))
     return items
 
 
 _BENCH = "alfworld"
+
+_BACKEND_ENV_KEYS = tuple(
+    f"{role}_QWEN_CHAT_{key}"
+    for role in ("TARGET", "OPTIMIZER")
+    for key in ("BASE_URL", "API_KEY", "MODEL", "MAX_TOKENS",
+                "TIMEOUT_SECONDS", "ENABLE_THINKING", "TEMPERATURE")
+) + ("QWEN_CHAT_OMIT_TEMPERATURE_FOR",)
+_INITIAL_BACKEND_ENV: dict[str, str | None] | None = None
+_LAST_BACKEND_ENV: dict[str, str | None] = {}
+
+
+def _reset_backend_environment() -> None:
+    global _INITIAL_BACKEND_ENV, _LAST_BACKEND_ENV
+    if _INITIAL_BACKEND_ENV is None:
+        _INITIAL_BACKEND_ENV = {key: os.environ.get(key)
+                                for key in _BACKEND_ENV_KEYS}
+        return
+    for key, written in _LAST_BACKEND_ENV.items():
+        if os.environ.get(key) != written:
+            continue
+        original = _INITIAL_BACKEND_ENV.get(key)
+        if original is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = original
+    _LAST_BACKEND_ENV = {}
+
+
+def _set_backend_env(key: str, value: object) -> None:
+    text = str(value)
+    os.environ[key] = text
+    _LAST_BACKEND_ENV[key] = text
 
 
 
@@ -76,12 +109,77 @@ def _apply_run_config_router_subset(cfg, path: str | os.PathLike[str]) -> list[s
     for key in (
         "vacuum_fallback", "router_temperature", "router_cache", "router_mode",
         "transform_adjective_guard", "router_allow_abstain",
-        "router_min_confidence", "qa_section_inject",
+        "router_min_confidence", "qa_section_inject", "history_length",
+        "max_steps", "target_max_tokens", "target_timeout", "enable_thinking",
+        "react_format_retries", "sb_max_turns", "target_model",
+        "optimizer_model", "optimizer_max_tokens", "optimizer_timeout",
+        "target_base_url", "optimizer_base_url", "seed", "sb_data_root",
+        "alfworld_data",
+        "detox_skill_text", "sw_step_limit", "sw_max_valid_actions",
+        "kmax", "m_birth", "m_gate",
     ):
         if key in run_config and hasattr(cfg, key):
             setattr(cfg, key, run_config[key])
             applied.append(f"{key}={run_config[key]}")
+    for role in ("target", "optimizer"):
+        decoding = (run_config.get("decoding") or {}).get(role) or {}
+        for key, env_key in (("temperature", "TEMPERATURE"),
+                             ("max_tokens", "MAX_TOKENS"),
+                             ("enable_thinking", "ENABLE_THINKING"),
+                             ("timeout_seconds", "TIMEOUT_SECONDS")):
+            if key in decoding:
+                value = decoding[key]
+                setattr(cfg, f"{role}_{key}", value)
+                setattr(cfg, f"_{role}_{key}_restored", True)
+                if key == "enable_thinking":
+                    value = str(value).lower()
+                # Empty text explicitly restores a JSON-null temperature.
+                _set_backend_env(
+                    f"{role.upper()}_QWEN_CHAT_{env_key}",
+                    "" if value is None else value)
+                applied.append(f"decoding.{role}.{key}={value}")
+        if "base_url" in decoding:
+            setattr(cfg, f"{role}_base_url", decoding["base_url"])
+    omit = (run_config.get("decoding") or {}).get("omit_temperature_for")
+    if omit is not None:
+        _set_backend_env("QWEN_CHAT_OMIT_TEMPERATURE_FOR", omit)
+        applied.append(f"decoding.omit_temperature_for={omit}")
     return applied
+
+
+def _apply_explicit_cli_overrides(cfg, args) -> None:
+    for argument, field in (("target_model", "target_model"),
+                            ("max_tokens", "target_max_tokens"),
+                            ("max_steps", "max_steps"), ("seed", "seed"),
+                            ("history_length", "history_length")):
+        value = getattr(args, argument, None)
+        if value is not None:
+            setattr(cfg, field, value)
+
+
+def _backend_configuration(cfg, optimizer_base_url: str,
+                           optimizer_api_key: str) -> dict:
+    return {
+        "target_base_url": cfg.target_base_url,
+        "target_api_key": os.environ.get("TARGET_QWEN_CHAT_API_KEY") or None,
+        "target_max_tokens": str(cfg.target_max_tokens),
+        "target_timeout_seconds": str(getattr(cfg, "target_timeout_seconds",
+                                              cfg.target_timeout)),
+        "target_enable_thinking": getattr(cfg, "target_enable_thinking",
+                                         cfg.enable_thinking),
+        "target_temperature": (
+            "" if getattr(cfg, "target_temperature", None) is None
+            else cfg.target_temperature),
+        "optimizer_base_url": optimizer_base_url or None,
+        "optimizer_api_key": optimizer_api_key or None,
+        "optimizer_max_tokens": cfg.optimizer_max_tokens,
+        "optimizer_timeout_seconds": getattr(cfg, "optimizer_timeout_seconds",
+                                             cfg.optimizer_timeout),
+        "optimizer_enable_thinking": getattr(cfg, "optimizer_enable_thinking", False),
+        "optimizer_temperature": (
+            "" if getattr(cfg, "optimizer_temperature", None) is None
+            else cfg.optimizer_temperature),
+    }
 
 
 def _load_repo_env(repo_root: str) -> None:
@@ -165,6 +263,46 @@ def _dominant_task_type(library, assignments) -> dict[str, str]:
     return out
 
 
+def _prediction_path(template: str, split: str, condition: str,
+                     multiple_outputs: bool) -> Path:
+    path = Path(template).expanduser().resolve()
+    if not multiple_outputs:
+        return path
+    suffix = path.suffix or ".jsonl"
+    stem = path.name[:-len(path.suffix)] if path.suffix else path.name
+    return path.with_name(f"{stem}_{split}_{condition}{suffix}")
+
+
+def _bind_attempt_routes(results: list[dict], entries: list[dict],
+                         condition: str) -> list[dict]:
+    """Attach and return only routes from the attempt whose result was adopted."""
+    if condition == "no_skill":
+        for result in results:
+            result["routed_id"] = None
+        return []
+    entries_by_task: dict[str, list[dict]] = defaultdict(list)
+    for entry in entries:
+        entries_by_task[str(entry.get("task_id") or "")].append(entry)
+    adopted_entries = []
+    for result in results:
+        task_ids = {str(value) for value in
+                    (result.get("id"), result.get("gamefile")) if value}
+        matches = [entry for task_id in task_ids
+                   for entry in entries_by_task.get(task_id, [])]
+        decisions = {(entry.get("routed_id"), entry.get("section_id"))
+                     for entry in matches}
+        if len(decisions) > 1:
+            raise ValueError(
+                f"conflicting route decisions within one attempt for {sorted(task_ids)}")
+        if decisions:
+            routed_id, section_id = next(iter(decisions))
+            result["routed_id"] = routed_id
+            if section_id:
+                result["section_id"] = section_id
+            adopted_entries.append(matches[0])
+    return adopted_entries
+
+
 def _prepare_output_root(bench: str, out_root: str) -> None:
     """Prevent SpreadsheetBench from scoring workbooks left by another run."""
     if bench == "spreadsheetbench" and os.path.isdir(out_root):
@@ -179,6 +317,7 @@ def _prepare_output_root(bench: str, out_root: str) -> None:
 
 
 def main() -> int:
+    _reset_backend_environment()
     from evomoskill.release import checkout_root, release_root
 
     repo_root = str(release_root())
@@ -193,35 +332,35 @@ def main() -> int:
     ap.add_argument("--unseen_split", default="",
                     help="Split root containing test/items.json (default: <runtime root>/data/<benchmark>)")
     ap.add_argument("--seen_split", default="")
-    ap.add_argument("--alfworld_data", default="")
+    ap.add_argument("--alfworld_data", default=None)
     ap.add_argument("--conditions", default="evomoskill",
                     help="Comma-separated internal conditions: evomoskill (default), "
                          "no_skill (ablation), oracle (routing diagnostic).")
     ap.add_argument("--workers", type=int, default=32)
-    ap.add_argument("--max_steps", type=int, default=50)
-    ap.add_argument("--max_tokens", type=int, default=16384)
-    ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--history_length", type=int, default=2,
-                    help="Student memory window (default: 2).")
+    ap.add_argument("--max_steps", type=int, default=None)
+    ap.add_argument("--max_tokens", type=int, default=None)
+    ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--history_length", type=int, default=None,
+                    help="Student memory window (default: run config or 2).")
     ap.add_argument("--skip_unseen", action="store_true",
                     help="Evaluate only the seen split.")
     ap.add_argument("--eval_trials", type=int, default=1,
                     help="Repeat each condition with different environment seeds. "
                          "Values above one write trial summaries and per-task win counts; "
                          "one trial writes only eval_summary.json.")
-    ap.add_argument("--target_model", default=os.environ.get("EVOMOSKILL_TARGET_MODEL", "qwen3-32b"))
+    ap.add_argument("--target_model", default=None)
     ap.add_argument("--bench", default="alfworld",
                     choices=["alfworld", "scienceworld", "searchqa",
                              "spreadsheetbench"],
                     help="Benchmark adapter and metrics to use.")
-    ap.add_argument("--sb_data_root", default="",
+    ap.add_argument("--sb_data_root", default=None,
                     help="SpreadsheetBench workbook root "
                          "(default: <runtime root>/data/spreadsheetbench).")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--stride", type=int, default=1,
                     help="Uniformly subsample items with items[::stride].")
     ap.add_argument("--load_run_config", action="store_true",
-                    help="Load routing-related settings from the selected run's config.json "
+                    help="Load inference and routing settings from the selected run's config.json "
                          "instead of dataclass defaults.")
     ap.add_argument("--dump_predictions", default="",
                     help="Optional JSONL path for per-item predictions and offline error analysis.")
@@ -247,60 +386,74 @@ def main() -> int:
     if not os.path.isfile(os.path.join(args.lib_dir, "library.json")):
         print(f"ERROR: library.json not found in {args.lib_dir}", file=sys.stderr)
         return 2
-    if not os.path.isfile(os.path.join(args.unseen_split, "test", "items.json")):
+    if not args.skip_unseen and not os.path.isfile(
+            os.path.join(args.unseen_split, "test", "items.json")):
         print(f"ERROR: test items not found: {args.unseen_split}/test/items.json", file=sys.stderr)
         return 2
     if not args.out_root:
         lib_name = os.path.basename(os.path.abspath(args.lib_dir))
         args.out_root = os.path.join(os.getcwd(), "outputs", f"eval_{lib_name}")
+    library_root = Path(args.lib_dir).expanduser().resolve()
+    output_paths = [("--out_root", Path(args.out_root).expanduser().resolve())]
+    if args.dump_predictions:
+        output_paths.append(("--dump_predictions",
+                             Path(args.dump_predictions).expanduser().resolve()))
+    for label, output_path in output_paths:
+        if output_path == library_root or library_root in output_path.parents:
+            print(f"ERROR: {label} must be outside --lib_dir; evaluation is read-only "
+                  f"for the input library: {library_root}", file=sys.stderr)
+            return 2
     _prepare_output_root(args.bench, args.out_root)
-    _env_defaults(args.target_model)
-    if args.alfworld_data:
-        os.environ["ALFWORLD_DATA"] = os.path.abspath(args.alfworld_data)
-    elif not os.environ.get("ALFWORLD_DATA"):
-        os.environ["ALFWORLD_DATA"] = os.path.join(args.skillopt_dir, "data", "alfworld")
-
-    from skillopt.model import (
-        configure_qwen_chat,
-        set_optimizer_backend,
-        set_optimizer_deployment,
-        set_target_backend,
-        set_target_deployment,
-    )
-    set_target_backend("qwen_chat")
-    set_target_deployment(os.environ["TARGET_QWEN_CHAT_MODEL"])
-    set_optimizer_backend("qwen_chat")
-    set_optimizer_deployment(_EVAL_ROUTER_MODEL)
-    openai_base = (os.environ.get("EVOMOSKILL_OPTIMIZER_BASE_URL")
-                   or os.environ.get("OPENAI_BASE_URL") or "")
-    openai_key = (os.environ.get("EVOMOSKILL_OPTIMIZER_API_KEY")
-                  or os.environ.get("OPENAI_API_KEY") or "")
-    configure_qwen_chat(
-        target_base_url=os.environ["TARGET_QWEN_CHAT_BASE_URL"],
-        target_api_key=os.environ.get("TARGET_QWEN_CHAT_API_KEY") or None,
-        target_max_tokens=os.environ["TARGET_QWEN_CHAT_MAX_TOKENS"],
-        target_timeout_seconds=os.environ["TARGET_QWEN_CHAT_TIMEOUT_SECONDS"],
-        target_enable_thinking=os.environ["TARGET_QWEN_CHAT_ENABLE_THINKING"],
-        optimizer_base_url=openai_base or None,
-        optimizer_api_key=openai_key or None,
-        optimizer_max_tokens=16000, optimizer_timeout_seconds=900,
-        optimizer_enable_thinking=False,
-    )
-
-    if args.bench == "spreadsheetbench" and not args.sb_data_root:
-        args.sb_data_root = os.path.join(
-            os.path.abspath(args.skillopt_dir), "data", "spreadsheetbench")
 
     from evomoskill.config import EvoMoSkillConfig
     from evomoskill.library import SkillLibrary
     from evomoskill.rollout import build_env_for_items, close_env, run_alfworld_batch_with_chatfn
     from evomoskill.router import Router
 
-    cfg = EvoMoSkillConfig(skillopt_dir=args.skillopt_dir,
-                         target_model=args.target_model, optimizer_model=_EVAL_ROUTER_MODEL,
-                         workers=args.workers, max_api_workers=args.workers,
-                         max_steps=args.max_steps, target_max_tokens=args.max_tokens,
-                         seed=args.seed)
+    def env_bool(key: str, default: bool = False) -> bool:
+        raw = os.environ.get(key)
+        return default if raw is None else raw.strip().lower() in {
+            "1", "true", "yes", "on"}
+
+    def optional_float(raw: str | None):
+        if raw is None:
+            return None
+        return None if raw.strip().lower() in {
+            "", "none", "null", "default"} else float(raw)
+
+    target_temperature_raw = os.environ.get("TARGET_QWEN_CHAT_TEMPERATURE")
+    optimizer_temperature_raw = os.environ.get("OPTIMIZER_QWEN_CHAT_TEMPERATURE")
+    cfg = EvoMoSkillConfig(
+        skillopt_dir=args.skillopt_dir,
+        target_model=(args.target_model
+                      or os.environ.get("TARGET_QWEN_CHAT_MODEL")
+                      or os.environ.get("EVOMOSKILL_TARGET_MODEL")
+                      or "qwen3-32b"),
+        optimizer_model=_EVAL_ROUTER_MODEL,
+        target_base_url=(os.environ.get("TARGET_QWEN_CHAT_BASE_URL")
+                         or os.environ.get("EVOMOSKILL_TARGET_BASE_URL")
+                         or "http://localhost:8000/v1"),
+        optimizer_base_url=(os.environ.get("OPTIMIZER_QWEN_CHAT_BASE_URL")
+                            or os.environ.get("EVOMOSKILL_OPTIMIZER_BASE_URL")
+                            or os.environ.get("OPENAI_BASE_URL") or ""),
+        workers=args.workers, max_api_workers=args.workers,
+        target_max_tokens=(args.max_tokens or int(os.environ.get(
+            "TARGET_QWEN_CHAT_MAX_TOKENS", "16384"))),
+        optimizer_max_tokens=int(os.environ.get(
+            "OPTIMIZER_QWEN_CHAT_MAX_TOKENS", "16000")),
+        target_timeout=int(float(os.environ.get(
+            "TARGET_QWEN_CHAT_TIMEOUT_SECONDS", "900"))),
+        optimizer_timeout=int(float(os.environ.get(
+            "OPTIMIZER_QWEN_CHAT_TIMEOUT_SECONDS", "900"))),
+        enable_thinking=env_bool("TARGET_QWEN_CHAT_ENABLE_THINKING"))
+    cfg.optimizer_enable_thinking = env_bool(
+        "OPTIMIZER_QWEN_CHAT_ENABLE_THINKING")
+    if target_temperature_raw is not None:
+        cfg.target_temperature = optional_float(target_temperature_raw)
+        cfg._target_temperature_restored = True
+    if optimizer_temperature_raw is not None:
+        cfg.optimizer_temperature = optional_float(optimizer_temperature_raw)
+        cfg._optimizer_temperature_restored = True
 
 
 
@@ -309,8 +462,50 @@ def main() -> int:
         _applied = _apply_run_config_router_subset(
             cfg, os.path.join(args.lib_dir, "config.json")
         )
-        print(f"  [eval] loaded run config router subset: "
+        print(f"  [eval] loaded run config inference/router subset: "
               f"{', '.join(_applied) or '(none)'}", flush=True)
+    # Explicit command-line values have the highest precedence.
+    _apply_explicit_cli_overrides(cfg, args)
+    _EVAL_ROUTER_MODEL = (os.environ.get("EVOMOSKILL_EVAL_ROUTER_MODEL")
+                          or cfg.optimizer_model)
+    if args.alfworld_data is not None:
+        cfg.alfworld_data = args.alfworld_data
+    elif not cfg.alfworld_data:
+        cfg.alfworld_data = (os.environ.get("ALFWORLD_DATA")
+                             or os.path.join(args.skillopt_dir, "data", "alfworld"))
+    cfg.alfworld_data = os.path.abspath(os.path.expanduser(cfg.alfworld_data))
+    os.environ["ALFWORLD_DATA"] = cfg.alfworld_data
+    if args.sb_data_root is not None:
+        cfg.sb_data_root = args.sb_data_root
+    elif not cfg.sb_data_root:
+        cfg.sb_data_root = os.path.join(
+            args.skillopt_dir, "data", "spreadsheetbench")
+    cfg.sb_data_root = os.path.abspath(os.path.expanduser(cfg.sb_data_root))
+    args.sb_data_root = cfg.sb_data_root
+    _env_defaults(cfg.target_model)
+    _set_backend_env("TARGET_QWEN_CHAT_BASE_URL", cfg.target_base_url)
+    _set_backend_env("TARGET_QWEN_CHAT_MODEL", cfg.target_model)
+    _set_backend_env("TARGET_QWEN_CHAT_MAX_TOKENS", cfg.target_max_tokens)
+    _set_backend_env("TARGET_QWEN_CHAT_TIMEOUT_SECONDS", cfg.target_timeout)
+    _set_backend_env("TARGET_QWEN_CHAT_ENABLE_THINKING",
+                     str(cfg.enable_thinking).lower())
+    from skillopt.model import (
+        configure_qwen_chat,
+        set_optimizer_backend,
+        set_optimizer_deployment,
+        set_target_backend,
+        set_target_deployment,
+    )
+    set_target_backend("qwen_chat")
+    set_target_deployment(cfg.target_model)
+    set_optimizer_backend("qwen_chat")
+    set_optimizer_deployment(_EVAL_ROUTER_MODEL)
+    openai_base = cfg.optimizer_base_url
+    openai_key = (os.environ.get("EVOMOSKILL_OPTIMIZER_API_KEY")
+                  or os.environ.get("OPENAI_API_KEY") or "")
+    configure_qwen_chat(**_backend_configuration(cfg, openai_base, openai_key))
+    for _key in _BACKEND_ENV_KEYS:
+        _LAST_BACKEND_ENV[_key] = os.environ.get(_key)
     library = SkillLibrary.load_or_init(args.lib_dir, cfg.kmax, cfg.m_birth, cfg.m_gate)
 
     library.detox_on_inject = bool(getattr(cfg, "detox_skill_text", True))
@@ -320,11 +515,8 @@ def main() -> int:
 
 
     if args.bench == "searchqa":
-        _qc = (library.meta.get("qa_output_contract") or {})
+        _qc = dict(library.meta.get("qa_output_contract") or {})
         if _qc.get("slot_first") or _qc.get("checklist"):
-            from evomoskill.rollout import set_qa_output_contract
-            set_qa_output_contract(slot_first=bool(_qc.get("slot_first")),
-                                   checklist=bool(_qc.get("checklist")))
             print(f"  [eval] qa_output_contract from library meta: {_qc}",
                   flush=True)
 
@@ -349,14 +541,6 @@ def main() -> int:
 
     swept = [r.id for r in list(library.active)
              if r.routing_hits == 0 and not getattr(r, "ab_verified", False)]
-    for rid in swept:
-        library.retire(rid, int(library.meta.get("epochs_completed", 0)),
-                       reason="pre-evaluation zero-hit retirement")
-    if swept:
-        if os.environ.get("EVOMOSKILL_EVAL_SAVE_SWEEP") == "1":
-            library.save()
-        print(f"  [eval] pre-eval 0-hit sweep: retired {swept} in memory", flush=True)
-    router = Router(cfg)
     dom = _dominant_task_type(library, library.assignments)
     print(f"\nLoaded library: K={library.K}  shared_tok={library.shared_tokens()}  "
           f"dominant_types={dom}", flush=True)
@@ -366,7 +550,8 @@ def main() -> int:
     if args.seen_split:
         splits.append(("seen", args.seen_split))
 
-    conds = [c.strip() for c in args.conditions.split(",") if c.strip()]
+    conds = list(dict.fromkeys(
+        c.strip() for c in args.conditions.split(",") if c.strip()))
     allowed_conditions = {"evomoskill", "no_skill", "oracle"}
     unknown_conditions = sorted(set(conds) - allowed_conditions)
     if unknown_conditions:
@@ -381,11 +566,14 @@ def main() -> int:
     n_trials = max(1, int(args.eval_trials))
     per_task_trials: dict = defaultdict(dict)
 
-    def run_cond(name, items, skill_fn, inject_skill, skill_content="", seed_offset=0):
+    def run_cond(name, items, skill_fn, inject_skill, skill_content="", seed_offset=0,
+                 route_log=None, condition="evomoskill"):
+        route_log = route_log if route_log is not None else []
         n = len(items)
         out_dir = os.path.join(args.out_root, f"eval_{name}")
         os.makedirs(out_dir, exist_ok=True)
         results = []
+        adopted_rlog = []
         chunk = max(1, min(args.workers, n))
 
 
@@ -397,6 +585,7 @@ def main() -> int:
             sub = items[start:start + chunk]
             cs = len(sub)
             rids = [str(it["id"]) for it in sub]
+            attempt_start = len(route_log)
             if args.bench == "spreadsheetbench":
 
 
@@ -407,7 +596,7 @@ def main() -> int:
                     data_root=args.sb_data_root,
                     out_root=os.path.join(out_dir, f"chunk_{start}"),
                     max_api_workers=min(args.workers, cs),
-                    max_completion_tokens=args.max_tokens, result_ids=rids,
+                    max_completion_tokens=cfg.target_max_tokens, result_ids=rids,
                     max_turns=int(getattr(cfg, "sb_max_turns", 30)),
                     use_eval_feedback=False)
 
@@ -427,6 +616,7 @@ def main() -> int:
                           f"with no code.py — one retry", flush=True)
                     sub2 = [it for it in sub
                             if str(it.get("id")) in set(retry_ids)]
+                    retry_start = len(route_log)
                     res2 = run_spreadsheetbench_batch_with_chatfn(
                         sub2, skill_fn=skill_fn, skill_content=skill_content,
                         role="student", inject_skill=inject_skill,
@@ -434,7 +624,7 @@ def main() -> int:
                         out_root=os.path.join(out_dir,
                                               f"chunk_{start}_retry"),
                         max_api_workers=min(args.workers, len(sub2)),
-                        max_completion_tokens=args.max_tokens,
+                        max_completion_tokens=cfg.target_max_tokens,
                         result_ids=retry_ids,
                         max_turns=int(getattr(cfg, "sb_max_turns", 30)),
                         use_eval_feedback=False)
@@ -442,7 +632,16 @@ def main() -> int:
                              if os.path.exists(os.path.join(
                                  out_dir, f"chunk_{start}_retry",
                                  "predictions", str(r.get("id")), "code.py"))}
-                    res = [fixed.get(str(r.get("id")), r) for r in res]
+                    adopted = {str(r.get("id")): r for r in fixed.values()}
+                    adopted_rlog.extend(_bind_attempt_routes(
+                        list(adopted.values()), route_log[retry_start:], condition))
+                    retained = [r for r in res if str(r.get("id")) not in adopted]
+                    adopted_rlog.extend(_bind_attempt_routes(
+                        retained, route_log[attempt_start:retry_start], condition))
+                    res = [adopted.get(str(r.get("id")), r) for r in res]
+                else:
+                    adopted_rlog.extend(_bind_attempt_routes(
+                        res, route_log[attempt_start:], condition))
             elif args.bench == "searchqa":
 
                 from evomoskill.rollout import run_searchqa_batch_with_chatfn
@@ -451,37 +650,42 @@ def main() -> int:
                     role="student", inject_skill=inject_skill,
                     out_root=os.path.join(out_dir, f"chunk_{start}"),
                     max_api_workers=min(args.workers, cs),
-                    max_completion_tokens=args.max_tokens, result_ids=rids)
+                    max_completion_tokens=cfg.target_max_tokens, result_ids=rids,
+                    qa_contract=_qc)
             elif args.bench == "scienceworld":
-
                 from evomoskill.rollout import run_scienceworld_batch_with_chatfn
                 res = run_scienceworld_batch_with_chatfn(
                     sub, skill_fn=skill_fn, skill_content=skill_content,
                     role="student", inject_skill=inject_skill,
-                    max_steps=args.max_steps,
+                    max_steps=cfg.max_steps,
                     out_root=os.path.join(out_dir, f"chunk_{start}"),
                     max_api_workers=min(args.workers, cs),
-                    max_completion_tokens=args.max_tokens, result_ids=rids,
+                    max_completion_tokens=cfg.target_max_tokens, result_ids=rids,
                     react_format_retries=int(getattr(cfg, "react_format_retries", 0) or 0),
-                    history_length=int(args.history_length))
+                    history_length=int(cfg.history_length),
+                    step_limit=int(getattr(cfg, "sw_step_limit", 100)),
+                    max_valid=int(getattr(cfg, "sw_max_valid_actions", 20)))
             else:
-                env = build_env_for_items(sub, cs, args.seed + seed_offset + start,
-                                          history_length=int(args.history_length))
+                env = build_env_for_items(sub, cs, cfg.seed + seed_offset + start,
+                                          history_length=int(cfg.history_length))
                 try:
                     res = run_alfworld_batch_with_chatfn(
                         env, skill_fn=skill_fn, skill_content=skill_content,
-                        role="student", inject_skill=inject_skill, max_steps=args.max_steps,
+                        role="student", inject_skill=inject_skill, max_steps=cfg.max_steps,
                         out_root=os.path.join(out_dir, f"chunk_{start}"),
                         max_api_workers=min(args.workers, cs),
-                        max_completion_tokens=args.max_tokens, result_ids=rids,
+                        max_completion_tokens=cfg.target_max_tokens, result_ids=rids,
                         react_format_retries=int(getattr(cfg, "react_format_retries", 0) or 0))
                 finally:
                     close_env(env)
+            if args.bench != "spreadsheetbench":
+                adopted_rlog.extend(_bind_attempt_routes(
+                    res, route_log[attempt_start:], condition))
             results.extend(res)
             done = min(start + chunk, n)
             print(f"    [{name}] {done}/{n} wins={sum(int(r['hard']) for r in results)}",
                   flush=True)
-        return results
+        return results, adopted_rlog
 
     for split_name, split_dir in splits:
         items = _load_items(split_dir)
@@ -493,103 +697,101 @@ def main() -> int:
         summary[split_name] = {}
 
         for cond in conds:
-
-
-            name_base, sfn, inject, content = None, None, False, ""
-            rlog = None
-            if cond == "no_skill":
-                name_base = f"{split_name}_no_skill"
-            elif cond == "evomoskill":
-                name_base = f"{split_name}_evomoskill"
-                inject = True
-                rlog = []
-
-
-
-
-                rjsonl = os.path.join(args.out_root,
-                                      f"eval_{split_name}_routing.jsonl") if n_trials == 1 \
-                    else os.path.join(args.out_root,
-                                      f"eval_{split_name}_routing_t0.jsonl")
-                if os.path.exists(rjsonl):
-                    os.remove(rjsonl)
-                router.set_jsonl(rjsonl)
-
-
-
-
-
-
-                _qa_sect = bool(_BENCH == "searchqa"
-                                and getattr(cfg, "qa_section_inject", False))
-                def sfn(meta, _rlog=rlog):
-                    if _qa_sect:
-                        fam = str(meta.get("task_type") or "")
-                        entry = {"task_id": str(meta.get("gamefile") or ""),
-                                 "routed_id": f"section:{fam}" if fam else "section:",
-                                 "goal": str(meta.get("task_description") or "")[:120],
-                                 "lane": "qa_family_section"}
-                        _rlog.append(entry)
-                        try:
-                            with open(rjsonl, "a", encoding="utf-8") as _jf:
-                                _jf.write(json.dumps(entry, ensure_ascii=False) + "\n")
-                        except Exception:  # noqa: BLE001
-                            pass
-                        return library.context_for_qa(fam)
-                    goal = str(meta.get("task_description") or "")
-                    rid = router.route_top1(goal, library, cfg, log_entry=_rlog,
-                                             task_type=meta.get("task_type"),
-                                             task_id=meta.get("gamefile"))
-
-
-
-                    if getattr(cfg, "qa_precedents", False) \
-                            and getattr(library, "precedents", None):
-                        return library.context_for_qa_v5(
-                            rid, str(meta.get("task_type") or ""))
-                    return library.context_for(rid)
-            elif cond == "oracle":
-                name_base = f"{split_name}_oracle"
-                inject = True
-
-                def osfn(meta):
-                    tt = _normalize(meta.get("task_type"))
-                    rid = None
-                    for r in library.active:
-                        if dom.get(r.id) == tt:
-                            rid = r.id
-                            break
-                    return library.context_for(rid)
-                sfn = osfn
-            else:
-                continue
-
-
-
-
+            name_base = f"{split_name}_{cond}"
+            inject = cond != "no_skill"
             trial_res = []
+            rlog = []
             for t in range(n_trials):
+                # Trials and conditions must not share router counters, cache
+                # updates, assignments, or any in-memory library mutation.
+                trial_library = (copy.deepcopy(library)
+                                 if cond != "no_skill" else library)
+                trial_router = Router(cfg, read_only=True) if cond == "evomoskill" else None
+                trial_rlog = []
+                rjsonl = None
+                if cond == "evomoskill":
+                    rjsonl = os.path.join(
+                        args.out_root,
+                        f"eval_{split_name}_routing.jsonl" if n_trials == 1
+                        else f"eval_{split_name}_routing_t{t}.jsonl")
+                    if os.path.exists(rjsonl):
+                        os.remove(rjsonl)
+                    trial_router.set_jsonl(rjsonl)
+                    qa_sect = bool(_BENCH == "searchqa"
+                                   and getattr(cfg, "qa_section_inject", False))
+
+                    def sfn(meta, _lib=trial_library, _router=trial_router,
+                            _rlog=trial_rlog, _rjsonl=rjsonl, _qa_sect=qa_sect):
+                        if _qa_sect:
+                            fam = str(meta.get("task_type") or "")
+                            entry = {"task_id": str(meta.get("id")
+                                                          or meta.get("gamefile") or ""),
+                                     "routed_id": None,
+                                     "section_id": fam or None,
+                                     "source": "qa_family_section",
+                                     "goal": str(meta.get("task_description") or "")[:120],
+                                     "lane": "qa_family_section"}
+                            _rlog.append(entry)
+                            try:
+                                with open(_rjsonl, "a", encoding="utf-8") as _jf:
+                                    _jf.write(json.dumps(
+                                        entry, ensure_ascii=False) + "\n")
+                            except OSError:
+                                pass
+                            return _lib.context_for_qa(fam)
+                        goal = str(meta.get("task_description") or "")
+                        rid = _router.route_top1(
+                            goal, _lib, cfg, log_entry=_rlog,
+                            task_type=meta.get("task_type"),
+                            task_id=str(meta.get("id") or meta.get("gamefile") or ""))
+                        if getattr(cfg, "qa_precedents", False) \
+                                and getattr(_lib, "precedents", None):
+                            return _lib.context_for_qa_v5(
+                                rid, str(meta.get("task_type") or ""))
+                        return _lib.context_for(rid)
+                elif cond == "oracle":
+                    trial_dom = _dominant_task_type(
+                        trial_library, trial_library.assignments)
+
+                    def sfn(meta, _lib=trial_library, _dom=trial_dom,
+                            _rlog=trial_rlog):
+                        tt = _normalize(meta.get("task_type"))
+                        rid = next((r.id for r in _lib.active
+                                    if _dom.get(r.id) == tt), None)
+                        _rlog.append({
+                            "task_id": str(meta.get("id")
+                                           or meta.get("gamefile") or ""),
+                            "routed_id": rid, "source": "oracle",
+                            "gt_task_type": str(meta.get("task_type") or "")})
+                        return _lib.context_for(rid)
+                else:
+                    sfn = None
+
                 nm = name_base if n_trials == 1 else f"{name_base}_t{t}"
-                trial_res.append(run_cond(nm, items, sfn, inject, content,
-                                          seed_offset=t * 100000))
+                current_results, adopted_rlog = run_cond(
+                    nm, items, sfn, inject, "", seed_offset=t * 100000,
+                    route_log=trial_rlog, condition=cond)
+                trial_res.append(current_results)
+                if trial_router is not None:
+                    trial_router.set_jsonl(None)
+                rlog.extend(adopted_rlog)
             if cond == "evomoskill":
-                router.set_jsonl(None)
-
-
-
-
                 from evomoskill.router import _expert_family
                 from evomoskill.sampler import same_family
-                tlog = (rlog or [])[:len(items)]
+                tlog = [entry for entry in rlog
+                        if entry.get("lane") != "qa_family_section"]
                 n_routed = len(tlog)
                 n_none = sum(1 for r in tlog if not r.get("routed_id"))
                 correct = 0
+                families = {}
                 for r in tlog:
                     rid = r.get("routed_id")
                     if not rid:
                         continue
                     gt = _normalize(str(r.get("gt_task_type") or ""))
-                    ef = _expert_family(library, rid)
+                    if rid not in families:
+                        families[rid] = _expert_family(library, rid)
+                    ef = families[rid]
                     if gt != "other" and ef and same_family(ef, gt):
                         correct += 1
                 by_source = defaultdict(int)
@@ -599,6 +801,7 @@ def main() -> int:
                     "routing_alignment": round(correct / max(1, n_routed), 4),
                     "routing_none": n_none,
                     "routing_by_source": dict(by_source),
+                    "routing_calls": n_routed,
                 }
             n = len(trial_res[0]) if trial_res and trial_res[0] else 0
             per_trial_hard = [sum(int(r.get("hard", 0)) for r in res) for res in trial_res]
@@ -622,21 +825,26 @@ def main() -> int:
                                 "routed_id": r.get("routed_id")},
                                 ensure_ascii=False) + "\n")
             if args.dump_predictions:
-                _dp = args.dump_predictions
-                if n_trials > 1:
-                    _dp = _dp.replace(".jsonl", f"_{split_name}_{cond}.jsonl")
-                with open(_dp, "w", encoding="utf-8") as _df:
-                    for r in pooled:
-                        _df.write(json.dumps({
-                            "id": str(r.get("id")),
-                            "task_type": str(r.get("task_type") or ""),
-                            "question": str(r.get("question") or
-                                            r.get("task_description") or ""),
-                            "gold": list(r.get("answers") or []),
-                            "predicted_answer": str(r.get("predicted_answer") or ""),
-                            "em": int(r.get("hard", 0)),
-                            "f1": float(r.get("soft") or 0.0),
-                        }, ensure_ascii=False) + "\n")
+                _dp = _prediction_path(
+                    args.dump_predictions, split_name, cond,
+                    multiple_outputs=len(splits) * len(conds) > 1)
+                _dp.parent.mkdir(parents=True, exist_ok=True)
+                with _dp.open("w", encoding="utf-8") as _df:
+                    for trial_index, trial_results in enumerate(trial_res):
+                        for r in trial_results:
+                            _df.write(json.dumps({
+                                "trial": trial_index,
+                                "split": split_name,
+                                "condition": cond,
+                                "id": str(r.get("id")),
+                                "task_type": str(r.get("task_type") or ""),
+                                "question": str(r.get("question") or
+                                                r.get("task_description") or ""),
+                                "gold": list(r.get("answers") or []),
+                                "predicted_answer": str(r.get("predicted_answer") or ""),
+                                "em": int(r.get("hard", 0)),
+                                "f1": float(r.get("soft") or 0.0),
+                            }, ensure_ascii=False) + "\n")
                 print(f"  predictions dumped to {_dp}", flush=True)
             if _BENCH == "scienceworld":
 
@@ -678,6 +886,14 @@ def main() -> int:
     for sp, conds_d in summary.items():
         for c, e in conds_d.items():
             print(f"  {sp}/{c}: hard_acc={e.get('hard_acc')}  by_type={e.get('by_task_type', {}).get('overall', {})}")
+    if os.environ.get("EVOMOSKILL_EVAL_SAVE_SWEEP") == "1" and swept:
+        # This opt-in maintenance operation is deliberately after every score
+        # and log has been produced; default evaluation never mutates the input.
+        for rid in swept:
+            library.retire(rid, int(library.meta.get("epochs_completed", 0)),
+                           reason="post-evaluation zero-hit retirement")
+        library.save()
+        print(f"  [eval] post-eval maintenance retired {swept}", flush=True)
     return 0
 
 

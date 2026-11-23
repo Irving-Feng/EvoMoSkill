@@ -22,4 +22,4 @@ recursive-include benchmarks/SkillLearnBench/evaluation *.py
 include benchmarks/SkillLearnBench/evaluation/trajectory/RUN_GUIDE.md
 include scripts/*.sh examples/build_toy_library.py
 global-exclude __pycache__ *.py[cod] .DS_Store .env
-include tests/conftest.py
+recursive-include tests *.py

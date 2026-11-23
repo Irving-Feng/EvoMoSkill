@@ -109,17 +109,18 @@ def aggregate(assignment: dict, cfg) -> dict:
     if assignment.get("new"):
         jobs.append(("new", None, assignment["new"], cfg, 0, 1))
 
-    briefs: list[dict] = []
+    briefs: list[dict | None] = [None] * len(jobs)
     with ThreadPoolExecutor(max_workers=cfg.analyst_workers) as ex:
-        futs = {ex.submit(_aggregate_one, j): j for j in jobs}
+        futs = {ex.submit(_aggregate_one, j): i for i, j in enumerate(jobs)}
         for fut in as_completed(futs):
+            i = futs[fut]
             try:
-                r = fut.result()
+                briefs[i] = fut.result()
             except Exception:
                 continue
+            r = briefs[i]
             if not r:
                 continue
-            briefs.append(r)
             nfp = len(r.get("failure_patterns", []))
             print(f"    [aggregate] {r['kind']} {r.get('id') or 'new'} "
                   f"n={r.get('n_lessons')} patterns={nfp} "
@@ -127,7 +128,7 @@ def aggregate(assignment: dict, cfg) -> dict:
                   flush=True)
 
     pkg = {"shared": None, "routed": {}, "new": []}
-    for r in briefs:
+    for r in [brief for brief in briefs if brief is not None]:
         if r["kind"] == "shared":
             pkg["shared"] = r
         elif r["kind"] == "routed":
@@ -158,7 +159,13 @@ def aggregate_cold_start(assignment: dict, library, cfg) -> dict:
         tt = str(l.get("source_task_type") or l.get("source_task_id") or "_unknown_")
         tt = tt.split("-")[0].split("__")[-1] if "__" in tt or "-" in tt else tt
         clusters[tt].append(l)
-    general = sorted(lessons, key=lambda l: -float(l.get("confidence") or 0))
+    general = sorted(lessons, key=lambda l: (
+        -float(l.get("confidence") or 0),
+        str(l.get("source_task_id") or ""),
+        str(l.get("source_task_type") or ""),
+        str(l.get("lesson") or l.get("text") or ""),
+        str(l.get("scope_claim") or ""),
+    ))
     general = general[: max(4, len(lessons) // 8)]
 
     jobs: list[tuple] = []
@@ -171,18 +178,17 @@ def aggregate_cold_start(assignment: dict, library, cfg) -> dict:
         jobs.append(("new", None, ls, cfg, 0, 1))
         cap -= 1
 
-    briefs: list[dict] = []
+    briefs: list[dict | None] = [None] * len(jobs)
     with ThreadPoolExecutor(max_workers=cfg.analyst_workers) as ex:
-        futs = {ex.submit(_aggregate_one, j): j for j in jobs}
+        futs = {ex.submit(_aggregate_one, j): i for i, j in enumerate(jobs)}
         for fut in as_completed(futs):
             try:
-                r = fut.result()
+                briefs[futs[fut]] = fut.result()
             except Exception:
                 continue
-            if r:
-                briefs.append(r)
+    ordered_briefs = [brief for brief in briefs if brief is not None]
     pkg = {"shared": None, "routed": {}, "new": []}
-    for r in briefs:
+    for r in ordered_briefs:
         if r["kind"] == "shared":
             pkg["shared"] = r
         elif r["kind"] == "new":
@@ -199,7 +205,7 @@ def aggregate_cold_start(assignment: dict, library, cfg) -> dict:
             b.setdefault("family", Counter(tts).most_common(1)[0][0])
     print(f"    [cold-aggregate] {len(lessons)} lessons → "
           f"{len(clusters)} family clusters + shared({len(general)}), "
-          f"briefs={len(briefs)}", flush=True)
+          f"briefs={len(ordered_briefs)}", flush=True)
     return pkg
 
 

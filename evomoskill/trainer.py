@@ -15,10 +15,13 @@ Resumable: the library and history are persisted after every epoch.
 """
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
 import math
 import os
 import re
+import shutil
 import time
 
 from skillopt.utils import compute_score
@@ -26,9 +29,11 @@ from skillopt.utils import compute_score
 from .aggregator import aggregate, aggregate_cold_start, forced_checkup_brief
 from .analyzer import analyze_batch, analyze_robustness
 from .assignment import assign_lessons
+from .baseline_store import runtime_signature, task_payload_hash
 from .config import EvoMoSkillConfig
+from .data_integrity import assert_disjoint_splits, items_sha256, load_items
 from .gate import evaluate_candidate
-from .library import Evidence, SkillLibrary
+from .library import Evidence, SkillLibrary, atomic_write_json, fsync_directory
 from .memory import CrossEpochMemory
 from .operators import apply_nominations, run_audit
 from .rollout import student_rollout, teacher_rollout
@@ -140,18 +145,177 @@ def _no_cand_reason(pkg: dict) -> str:
     return "teach returned nothing"
 
 
+def _same_result_pool(results: list[dict] | None, items: list[dict]) -> bool:
+    if results is None or len(results) != len(items):
+        return False
+    result_ids = [str(result.get("id") or "") for result in results]
+    item_ids = [str(item.get("id") or "") for item in items]
+    return (len(set(result_ids)) == len(result_ids)
+            and len(set(item_ids)) == len(item_ids)
+            and set(result_ids) == set(item_ids))
+
+
+def _canonical_sha256(value) -> str:
+    encoded = json.dumps(value, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":"), default=str).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+_RESUME_VOLATILE_FIELDS = {
+    "out_root", "num_epochs", "max_api_workers", "analyst_workers",
+    "target_api_key", "optimizer_api_key", "early_stop_patience",
+    "zero_growth_patience", "attr_stop_patience",
+}
+_CALIBRATION_OWNED_FIELDS = {
+    "gate_trials_k", "gate_temperature", "tau_family", "rho_family",
+    "tau_global", "rho_global", "ratchet_tau_override",
+}
+_EXTERNAL_INPUT_FIELDS = (
+    "sb_seed_manual", "sb_seed_playoff_manual", "sb_template_bank",
+    "v14_search_priors_path",
+)
+
+
+def _workbook_signature(cfg, items: list[dict]) -> str | None:
+    if getattr(cfg, "bench", "") != "spreadsheetbench":
+        return None
+    root = str(getattr(cfg, "sb_data_root", "") or "")
+    return _canonical_sha256([
+        task_payload_hash(item, workbook_root=root) for item in items
+    ])
+
+
+def _file_sha256(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as file:
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _ood_probe_path(cfg) -> str:
+    if getattr(cfg, "holdout_split_dir", ""):
+        return os.path.join(os.path.abspath(os.path.expanduser(
+            cfg.holdout_split_dir)), "test", "items.json")
+    candidates = []
+    if cfg.split_dir:
+        candidates.append(os.path.join(os.path.dirname(
+            os.path.abspath(cfg.split_dir)), "alfworld_skilldelta_holdout"))
+    if getattr(cfg, "skillopt_dir", ""):
+        candidates.append(os.path.join(cfg.skillopt_dir, "data", "manifests",
+                                       "alfworld_skilldelta_holdout"))
+    for candidate in candidates:
+        path = os.path.join(candidate, "test", "items.json")
+        if os.path.isfile(path):
+            return path
+    return os.path.join(candidates[0] if candidates else
+                        "alfworld_skilldelta_holdout", "test", "items.json")
+
+
+def _training_compatibility_payload(cfg, train_items: list[dict],
+                                    val_items: list[dict]) -> dict:
+    """Describe inputs that must not silently change underneath a resume."""
+    values = {}
+    calibrated = bool(getattr(cfg, "p34_gate", False)
+                      and getattr(cfg, "gate_calibrate", False))
+    volatile = _RESUME_VOLATILE_FIELDS | (
+        _CALIBRATION_OWNED_FIELDS if calibrated else set())
+    for key, value in cfg.to_dict().items():
+        if key in volatile:
+            continue
+        if value and (key.endswith("_dir") or key.endswith("_data")
+                      or key.endswith("_root")):
+            value = os.path.abspath(os.path.expanduser(str(value)))
+        values[key] = value
+    external_inputs = {}
+    for key in _EXTERNAL_INPUT_FIELDS:
+        path = str(getattr(cfg, key, "") or "")
+        if path:
+            external_inputs[key] = _file_sha256(os.path.abspath(
+                os.path.expanduser(path)))
+    holdout = None
+    if getattr(cfg, "ood_probe", False):
+        path = _ood_probe_path(cfg)
+        holdout = items_sha256(load_items(os.path.dirname(os.path.dirname(path)),
+                                          "test"))
+    return {
+        "config": values,
+        "runtime_signature": runtime_signature(cfg),
+        "external_input_sha256": external_inputs,
+        "holdout_sha256": holdout,
+        "train_sha256": items_sha256(train_items),
+        "validation_sha256": items_sha256(val_items),
+        "train_workbook_sha256": _workbook_signature(cfg, train_items),
+        "validation_workbook_sha256": _workbook_signature(cfg, val_items),
+    }
+
+
+def _training_compatibility_signature(cfg, train_items: list[dict],
+                                      val_items: list[dict]) -> str:
+    return _canonical_sha256(
+        _training_compatibility_payload(cfg, train_items, val_items))
+
+
 class EvoMoSkillTrainer:
     def __init__(self, cfg: EvoMoSkillConfig, train_items: list[dict],
                  val_items: list[dict] | None = None):
         self.cfg = cfg
         self.train_items = train_items
         self.val_items = val_items or []
+        assert_disjoint_splits((("train", self.train_items),
+                                ("validation", self.val_items)))
+        if (getattr(cfg, "ood_probe", False)
+                and str(getattr(cfg, "ood_probe_source", "holdout_split") or "")
+                != "holdout_split"):
+            raise ValueError(
+                "ood_probe_source must be 'holdout_split'; legacy modes "
+                "can read the final test split and are forbidden during training")
+        if cfg.split_dir:
+            split_root = os.path.abspath(os.path.expanduser(cfg.split_dir))
+            if os.path.isfile(os.path.join(split_root, "test", "items.json")):
+                assert_disjoint_splits((
+                    ("train", self.train_items),
+                    ("validation", self.val_items),
+                    ("final_test", load_items(split_root, "test")),
+                ))
         os.makedirs(cfg.out_root, exist_ok=True)
         kmax = cfg.kmax_bound(len(train_items))
+        # Recovery must not depend on a live index that the interrupted epoch
+        # may have damaged or may never have created.
+        self._recover_interrupted_epoch()
+        resume = os.path.isfile(os.path.join(cfg.out_root, "library.json"))
         self.library = SkillLibrary.load_or_init(cfg.out_root, kmax,
                                                  m_birth=cfg.m_birth, m_gate=cfg.m_gate)
+        if resume:
+            actual = (self.library.kmax, self.library.m_birth, self.library.m_gate)
+            expected = (kmax, int(cfg.m_birth), int(cfg.m_gate))
+            if actual != expected:
+                raise ValueError(
+                    "incompatible resume: saved library capacity/birth/gate "
+                    f"{actual} does not match current training configuration "
+                    f"{expected}; use the original training population and "
+                    "settings, or choose a fresh out_root")
+
+        self.training_signature = _training_compatibility_signature(
+            cfg, self.train_items, self.val_items)
+        if resume:
+            self._validate_resume_config()
+            completed = int(self.library.meta.get("epochs_completed", 0) or 0)
+            needs_calibration = bool(
+                completed > 0 and self.train_items and self.val_items
+                and getattr(cfg, "p34_gate", False)
+                and getattr(cfg, "gate_calibrate", False))
+            if needs_calibration and not os.path.isfile(
+                    os.path.join(cfg.out_root, "calibration.json")):
+                raise ValueError(
+                    "incompatible resume: calibration.json is missing for a run "
+                    "with completed epochs; restore it instead of recalibrating "
+                    "on a partially evolved library")
 
         self.library.detox_on_inject = bool(getattr(cfg, "detox_skill_text", True))
+        self.library.runtime_signature = runtime_signature(cfg)
+        self.library.sb_data_root = str(getattr(cfg, "sb_data_root", "") or "")
+        self.library.router_mode = str(getattr(cfg, "router_mode", "") or "")
         self.router = Router(cfg)
 
 
@@ -213,6 +377,7 @@ class EvoMoSkillTrainer:
 
 
         self._no_actionable = 0
+        self._restore_training_state()
 
 
         self._candidate_paths: dict[str, str] = {}
@@ -286,62 +451,41 @@ class EvoMoSkillTrainer:
 
         self._ood_probe_pool: list[dict] = []
         if getattr(cfg, "ood_probe", False):
-            import random
-            rng = random.Random(cfg.seed)
             src = str(getattr(cfg, "ood_probe_source", "holdout_split") or "")
-            if src == "holdout_split":
-                candidates = []
-                if getattr(cfg, "holdout_split_dir", ""):
-                    candidates.append(cfg.holdout_split_dir)
-                if cfg.split_dir:
-                    candidates.append(os.path.join(os.path.dirname(
-                        os.path.abspath(cfg.split_dir)),
-                        "alfworld_skilldelta_holdout"))
-                if getattr(cfg, "skillopt_dir", ""):
-                    candidates.append(os.path.join(cfg.skillopt_dir, "data",
-                                                   "alfworld_skilldelta_holdout"))
-                probe_path = next(
-                    (os.path.join(c, "test", "items.json") for c in candidates
-                     if os.path.exists(os.path.join(c, "test", "items.json"))),
-                    os.path.join(candidates[0] if candidates else
-                                 "alfworld_skilldelta_holdout",
-                                 "test", "items.json"))
-                if not os.path.exists(probe_path):
-                    raise FileNotFoundError(
-                        f"ood_probe_source=holdout_split but {probe_path} "
-                        f"is missing — run scripts/build_holdout_split.py "
-                        f"first (test-split leakage guard)")
-            else:
-                probe_path = os.path.join(cfg.split_dir, "test", "items.json")
-                print("  [ood probe] WARNING: probe source = final TEST "
-                      "split (legacy rollback) — test tasks will enter "
-                      "training-period rollouts", flush=True)
-            if os.path.exists(probe_path):
-                try:
-                    with open(probe_path, encoding="utf-8") as f:
-                        unseen_items = json.load(f)
-
-
-
-                    from collections import defaultdict
-                    by_fam: dict[str, list] = defaultdict(list)
-                    for it in unseen_items:
-                        fam = str(it.get("task_type", "")).split("__")[-1]
-                        by_fam[fam].append(it)
-                    if src == "holdout_split":
-                        for fam, items in by_fam.items():
-                            self._ood_probe_pool.extend(items)
-                    else:
-                        for fam, items in by_fam.items():
-                            self._ood_probe_pool.extend(
-                                rng.sample(items, min(2, len(items))))
-                    print(f"  [ood probe] source={src} pool: "
-                          f"{len(self._ood_probe_pool)} tasks "
-                          f"({ {k: len(v) for k, v in by_fam.items()} })",
-                          flush=True)
-                except Exception as e:  # noqa: BLE001
-                    print(f"  [ood probe] failed to load probe split: {e}",
-                          flush=True)
+            if src != "holdout_split":
+                raise ValueError(
+                    "ood_probe_source must be 'holdout_split'; legacy modes "
+                    "can read the final test split and are forbidden during training")
+            probe_path = _ood_probe_path(cfg)
+            if not os.path.exists(probe_path):
+                raise FileNotFoundError(
+                    f"ood_probe_source=holdout_split but {probe_path} "
+                    f"is missing — run scripts/build_holdout_split.py "
+                    f"first (test-split leakage guard)")
+            unseen_items = load_items(
+                os.path.dirname(os.path.dirname(probe_path)), "test")
+            isolation = [("train", self.train_items),
+                         ("validation", self.val_items),
+                         ("ood_holdout", unseen_items)]
+            final_test_path = os.path.join(
+                os.path.abspath(os.path.expanduser(cfg.split_dir)),
+                "test", "items.json")
+            if os.path.isfile(final_test_path):
+                isolation.append(("final_test", load_items(cfg.split_dir, "test")))
+            assert_disjoint_splits(isolation)
+            from collections import defaultdict
+            by_fam: dict[str, list] = defaultdict(list)
+            for it in unseen_items:
+                if it.get("official_exclude"):
+                    continue
+                fam = str(it.get("task_type", "")).split("__")[-1]
+                by_fam[fam].append(it)
+            for items in by_fam.values():
+                self._ood_probe_pool.extend(items)
+            print(f"  [ood probe] source={src} pool: "
+                  f"{len(self._ood_probe_pool)} tasks "
+                  f"({ {k: len(v) for k, v in by_fam.items()} })",
+                  flush=True)
 
 
 
@@ -355,6 +499,245 @@ class EvoMoSkillTrainer:
                     print(f"  [ood probe][v15] retired-noise filter: "
                           f"{before} → {len(self._ood_probe_pool)} tasks "
                           f"({sorted(retired)} retired)", flush=True)
+
+    def _validate_resume_config(self) -> None:
+        path = os.path.join(self.cfg.out_root, "config.json")
+        if not os.path.isfile(path):
+            raise ValueError(
+                "incompatible resume: the previous effective config.json is missing")
+        try:
+            with open(path, encoding="utf-8") as f:
+                previous = json.load(f)
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(
+                "incompatible resume: previous effective config.json is unreadable") from exc
+        if previous.get("training_signature") != self.training_signature:
+            raise ValueError(
+                "incompatible resume: model, benchmark, split content, seed, "
+                "rollout, routing, or gate settings differ from the saved run; "
+                "use the original settings or choose a fresh out_root")
+
+    @staticmethod
+    def _transaction_files() -> tuple[str, ...]:
+        return (
+            "library.json", "shared.md", "route_cards.json",
+            "assignments.jsonl", "router_cache.json", "precedents.json",
+            "memory.json", os.path.join("baseline", "store.json"),
+            "slow_pending.json", "ood_probe_retired.json",
+        )
+
+    @staticmethod
+    def _transaction_trees() -> tuple[str, ...]:
+        return ("routed", "teacher_trajectories", "qa_guard_best", "gate_cache")
+
+    def _transaction_marker(self) -> str:
+        return os.path.join(self.cfg.out_root, ".epoch_transaction.json")
+
+    def _transaction_root(self, epoch: int) -> str:
+        return os.path.join(self.cfg.out_root, ".epoch_transactions",
+                            f"e{epoch:04d}")
+
+    @staticmethod
+    def _file_sha256(path: str) -> str:
+        digest = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+
+    @classmethod
+    def _tree_sha256(cls, root: str) -> dict[str, str]:
+        hashes = {}
+        for directory, dirnames, filenames in os.walk(root):
+            dirnames.sort()
+            if any(os.path.islink(os.path.join(directory, name))
+                   for name in dirnames):
+                raise ValueError("epoch transaction contains a symbolic link")
+            for name in sorted(filenames):
+                path = os.path.join(directory, name)
+                if os.path.islink(path) or not os.path.isfile(path):
+                    raise ValueError("epoch transaction contains a non-file entry")
+                relative = os.path.relpath(path, root)
+                hashes[relative] = cls._file_sha256(path)
+        return hashes
+
+    @staticmethod
+    def _restore_file(backup: str, destination: str, present: bool) -> None:
+        if present:
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            tmp = destination + ".restore.tmp"
+            try:
+                shutil.copy2(backup, tmp)
+                os.replace(tmp, destination)
+            finally:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+        elif os.path.lexists(destination):
+            os.remove(destination)
+
+    def _begin_epoch(self, epoch: int) -> None:
+        """Hash and persist every pre-epoch input before publishing the marker."""
+        if os.path.lexists(self._transaction_marker()):
+            raise ValueError("cannot begin an epoch while another transaction is active")
+        root = self._transaction_root(epoch)
+        if os.path.exists(root):
+            shutil.rmtree(root)
+        os.makedirs(root)
+        manifest = {"version": 1, "epoch": int(epoch), "files": {}, "trees": {}}
+        for relative in self._transaction_files():
+            source = os.path.join(self.cfg.out_root, relative)
+            present = os.path.isfile(source) and not os.path.islink(source)
+            if os.path.lexists(source) and not present:
+                raise ValueError(f"epoch state is not a regular file: {relative}")
+            entry = {"present": present, "sha256": None}
+            if present:
+                backup = os.path.join(root, "files", relative)
+                os.makedirs(os.path.dirname(backup), exist_ok=True)
+                shutil.copy2(source, backup)
+                entry["sha256"] = self._file_sha256(backup)
+            manifest["files"][relative] = entry
+        for relative in self._transaction_trees():
+            source = os.path.join(self.cfg.out_root, relative)
+            present = os.path.isdir(source) and not os.path.islink(source)
+            if os.path.lexists(source) and not present:
+                raise ValueError(f"epoch state is not a regular directory: {relative}")
+            entry = {"present": present, "files": {}}
+            if present:
+                backup = os.path.join(root, "trees", relative)
+                shutil.copytree(source, backup)
+                entry["files"] = self._tree_sha256(backup)
+            manifest["trees"][relative] = entry
+        atomic_write_json(os.path.join(root, "manifest.json"), manifest)
+        atomic_write_json(self._transaction_marker(),
+                          {"version": 1, "epoch": int(epoch)})
+        stale_epoch_dir = os.path.join(self.cfg.out_root, "epochs", f"e{epoch:02d}")
+        if os.path.isdir(stale_epoch_dir):
+            shutil.rmtree(stale_epoch_dir)
+
+    def _validate_epoch_transaction(self, expected_epoch: int | None = None
+                                    ) -> tuple[int, dict]:
+        marker_path = self._transaction_marker()
+        try:
+            with open(marker_path, encoding="utf-8") as f:
+                marker = json.load(f)
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError("cannot recover unreadable epoch transaction marker") from exc
+        epoch = marker.get("epoch") if isinstance(marker, dict) else None
+        if (isinstance(epoch, bool) or not isinstance(epoch, int) or epoch < 1
+                or marker.get("version") != 1):
+            raise ValueError("cannot recover invalid epoch transaction marker")
+        if expected_epoch is not None and epoch != expected_epoch:
+            raise ValueError("epoch transaction marker does not match the failed epoch")
+        root = self._transaction_root(epoch)
+        try:
+            with open(os.path.join(root, "manifest.json"), encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError("cannot recover missing or unreadable epoch manifest") from exc
+        if (not isinstance(manifest, dict) or manifest.get("version") != 1
+                or manifest.get("epoch") != epoch
+                or not isinstance(manifest.get("files"), dict)
+                or not isinstance(manifest.get("trees"), dict)
+                or set(manifest["files"]) != set(self._transaction_files())
+                or set(manifest["trees"]) != set(self._transaction_trees())):
+            raise ValueError("cannot recover incomplete epoch manifest")
+        for relative, entry in manifest["files"].items():
+            if (not isinstance(entry, dict) or not isinstance(entry.get("present"), bool)
+                    or set(entry) != {"present", "sha256"}):
+                raise ValueError(f"invalid epoch file manifest entry: {relative}")
+            backup = os.path.join(root, "files", relative)
+            if entry["present"]:
+                if (os.path.islink(backup) or not os.path.isfile(backup)
+                        or self._file_sha256(backup) != entry.get("sha256")):
+                    raise ValueError(f"missing or corrupt epoch backup: {relative}")
+            elif entry.get("sha256") is not None or os.path.lexists(backup):
+                raise ValueError(f"invalid absent-file epoch backup: {relative}")
+        for relative, entry in manifest["trees"].items():
+            if (not isinstance(entry, dict) or not isinstance(entry.get("present"), bool)
+                    or set(entry) != {"present", "files"}
+                    or not isinstance(entry.get("files"), dict)):
+                raise ValueError(f"invalid epoch tree manifest entry: {relative}")
+            backup = os.path.join(root, "trees", relative)
+            if entry["present"]:
+                if (os.path.islink(backup) or not os.path.isdir(backup)
+                        or self._tree_sha256(backup) != entry["files"]):
+                    raise ValueError(f"missing or corrupt epoch backup tree: {relative}")
+            elif entry["files"] or os.path.lexists(backup):
+                raise ValueError(f"invalid absent-tree epoch backup: {relative}")
+        return epoch, manifest
+
+    def _restore_epoch_state(self, epoch: int) -> None:
+        epoch, manifest = self._validate_epoch_transaction(epoch)
+        root = self._transaction_root(epoch)
+        # Validate the complete backup above before touching any live state.
+        for relative, entry in manifest["files"].items():
+            self._restore_file(os.path.join(root, "files", relative),
+                               os.path.join(self.cfg.out_root, relative),
+                               entry["present"])
+        for relative, entry in manifest["trees"].items():
+            live = os.path.join(self.cfg.out_root, relative)
+            backup = os.path.join(root, "trees", relative)
+            staged = live + ".restore.tmp"
+            if os.path.isdir(staged):
+                shutil.rmtree(staged)
+            if entry["present"]:
+                shutil.copytree(backup, staged)
+            if os.path.isdir(live):
+                shutil.rmtree(live)
+            elif os.path.lexists(live):
+                os.remove(live)
+            if entry["present"]:
+                os.replace(staged, live)
+        stale_epoch_dir = os.path.join(self.cfg.out_root, "epochs", f"e{epoch:02d}")
+        if os.path.isdir(stale_epoch_dir):
+            shutil.rmtree(stale_epoch_dir)
+
+    def _committed_epoch_count(self) -> int:
+        path = os.path.join(self.cfg.out_root, "library.json")
+        if not os.path.exists(path):
+            return 0
+        try:
+            with open(path, encoding="utf-8") as f:
+                index = json.load(f)
+            completed = index["meta"].get("epochs_completed", 0)
+        except (OSError, KeyError, AttributeError, TypeError,
+                json.JSONDecodeError) as exc:
+            raise ValueError("cannot recover with an unreadable live library index") from exc
+        if isinstance(completed, bool) or not isinstance(completed, int) or completed < 0:
+            raise ValueError("cannot recover invalid committed epoch count")
+        return completed
+
+    def _recover_interrupted_epoch(self) -> None:
+        if not os.path.lexists(self._transaction_marker()):
+            return
+        epoch, _manifest = self._validate_epoch_transaction()
+        completed = self._committed_epoch_count()
+        if epoch < completed:
+            raise ValueError("stale epoch transaction predates committed library state")
+        if epoch > completed:
+            self._restore_epoch_state(epoch)
+            print(f"  [resume] rolled back interrupted epoch {epoch}", flush=True)
+        else:
+            # The authoritative index may have committed before its
+            # compatibility exports finished. Rebuild those exports from the
+            # committed index rather than rolling back the completed epoch.
+            committed = SkillLibrary.load_or_init(
+                self.cfg.out_root, self.cfg.kmax_bound(len(self.train_items)),
+                m_birth=self.cfg.m_birth, m_gate=self.cfg.m_gate)
+            committed.save()
+        self._finish_epoch(epoch)
+
+    def _finish_epoch(self, epoch: int) -> None:
+        # The marker is the recovery contract. Once it is gone, stale backups
+        # are harmless and will be replaced if this epoch is attempted again.
+        marker = self._transaction_marker()
+        if os.path.lexists(marker):
+            os.remove(marker)
+            fsync_directory(self.cfg.out_root)
+        root = self._transaction_root(epoch)
+        if os.path.isdir(root):
+            shutil.rmtree(root)
+            fsync_directory(os.path.dirname(root))
 
     def _build_fixed_gate_anchor(self) -> tuple[list[dict], list[dict], set[str]]:
         """Build fixed gate anchor."""
@@ -374,6 +757,55 @@ class EvoMoSkillTrainer:
         return combined, list(combined), train_gate_ids
 
 
+    def _restore_training_state(self) -> None:
+        """Rebuild stopping and residual state from completed epochs only."""
+        completed = int(self.library.meta.get("epochs_completed", 0) or 0)
+        records_by_epoch = {
+            int(rec.get("epoch", 0) or 0): rec for rec in self.history
+            if not rec.get("error")
+            and int(rec.get("epoch", 0) or 0) <= completed
+        }
+        records = [records_by_epoch[epoch] for epoch in sorted(records_by_epoch)]
+        self._no_progress = 0
+        self._no_actionable = 0
+        self._zero_growth = 0
+        self._last_residuals_val = {}
+        for rec in records:
+            if rec.get("accepted"):
+                self._no_progress = 0
+            else:
+                self._no_progress += 1
+            if rec.get("actionable_diagnoses"):
+                self._no_actionable = 0
+            else:
+                self._no_actionable += 1
+            if "zero_growth_streak" in rec:
+                self._zero_growth = int(rec.get("zero_growth_streak") or 0)
+            elif rec.get("accepted"):
+                self._zero_growth = 0
+            else:
+                self._zero_growth += 1
+            if isinstance(rec.get("residuals_val"), dict):
+                self._last_residuals_val = dict(rec["residuals_val"])
+        if records:
+            whole = ((records[-1].get("gate") or {}).get("whole") or {})
+            self._last_family_fr = dict(whole.get("family_fr") or {})
+            self._last_regressed_families = {
+                family for family, values in self._last_family_fr.items()
+                if values.get("regress", 0) > values.get("fix", 0)}
+            self._last_gate_had_case_level = bool(whole.get("case_level"))
+
+        scores = self.library.meta.get("sb_gate_scores") or {}
+        if scores:
+            ordered = sorted(scores, key=lambda epoch: int(epoch))
+            self._sb_v5_best_hard = max(
+                int(scores[epoch].get("hard", 0) or 0) for epoch in ordered)
+            self._sb_no_high = 0
+            for epoch in reversed(ordered):
+                if int(scores[epoch].get("hard", 0) or 0) >= self._sb_v5_best_hard:
+                    break
+                self._sb_no_high += 1
+
     def _hist_path(self) -> str:
         return os.path.join(self.cfg.out_root, "history.json")
 
@@ -385,13 +817,17 @@ class EvoMoSkillTrainer:
             try:
                 with open(calib_path, encoding="utf-8") as f:
                     rep = json.load(f)
-                self._apply_calibration(rep)
-                print(f"  [calibrate] reusing existing calibration "
-                      f"(τ_family={rep.get('tau_family')} τ_global={rep.get('tau_global')})",
-                      flush=True)
-                return
-            except Exception:  # noqa: BLE001 — recalibrate below
-                pass
+            except (OSError, json.JSONDecodeError) as exc:
+                raise ValueError("existing calibration.json is unreadable") from exc
+            if rep.get("training_signature") != self.training_signature:
+                raise ValueError(
+                    "incompatible calibration: model, benchmark, split content, "
+                    "seed, or gate configuration differs from the current run")
+            self._apply_calibration(rep)
+            print(f"  [calibrate] reusing existing calibration "
+                  f"(τ_family={rep.get('tau_family')} τ_global={rep.get('tau_global')})",
+                  flush=True)
+            return
         pool = self._fixed_gate
         if not pool:
             print("  [calibrate] no fixed gate pool — skipping calibration "
@@ -417,13 +853,20 @@ class EvoMoSkillTrainer:
                   f"> 12% → temperature={cfg.gate_temperature}, recalibrating",
                   flush=True)
         if rep is not None:
-            with open(calib_path, "w", encoding="utf-8") as f:
-                json.dump(rep, f, ensure_ascii=False, indent=2)
+            rep["gate_trials_k"] = int(cfg.gate_trials_k)
+            rep["gate_temperature"] = cfg.gate_temperature
+            rep["training_signature"] = self.training_signature
+            atomic_write_json(calib_path, rep)
             self._apply_calibration(rep)
 
     def _apply_calibration(self, rep: dict) -> None:
         """Write calibrated τ/ρ thresholds into the live config."""
         cfg = self.cfg
+        if rep.get("gate_trials_k") is not None:
+            cfg.gate_trials_k = int(rep["gate_trials_k"])
+        if "gate_temperature" in rep:
+            value = rep["gate_temperature"]
+            cfg.gate_temperature = None if value is None else float(value)
         for key in ("tau_family", "rho_family", "tau_global", "rho_global"):
             if rep.get(key) is not None:
                 setattr(cfg, key, float(rep[key]))
@@ -448,17 +891,56 @@ class EvoMoSkillTrainer:
 
     def _load_history(self) -> list[dict]:
         p = self._hist_path()
+        disk_history = []
         if os.path.exists(p):
             try:
-                with open(p) as f:
-                    return json.load(f)
-            except Exception:
-                pass
-        return []
+                with open(p, encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, list):
+                    disk_history = [rec for rec in loaded if isinstance(rec, dict)]
+            except (OSError, json.JSONDecodeError):
+                disk_history = []
+        committed = self.library.meta.get("committed_history")
+        if isinstance(committed, list):
+            records = [copy.deepcopy(rec) for rec in committed
+                       if isinstance(rec, dict) and not rec.get("error")]
+            # Failed-attempt diagnostics are not optimization state. Keep them
+            # without allowing a stale post-crash completion to be replayed.
+            records.extend(copy.deepcopy(rec) for rec in disk_history
+                           if rec.get("error"))
+            return records
+        completed = int(self.library.meta.get("epochs_completed", 0) or 0)
+        return [rec for rec in disk_history
+                if rec.get("error")
+                or int(rec.get("epoch", 0) or 0) <= completed]
 
     def _save_history(self) -> None:
-        with open(self._hist_path(), "w") as f:
-            json.dump(self.history, f, ensure_ascii=False, indent=2)
+        atomic_write_json(self._hist_path(), self.history)
+
+    def _save_effective_config(self) -> None:
+        """Record actual decoding settings without serializing credentials."""
+        payload = self.cfg.to_dict()
+        payload["training_signature"] = self.training_signature
+        compatibility = _training_compatibility_payload(
+            self.cfg, self.train_items, self.val_items)
+        payload["train_sha256"] = compatibility["train_sha256"]
+        payload["validation_sha256"] = compatibility["validation_sha256"]
+        for secret_key in ("target_api_key", "optimizer_api_key"):
+            if payload.get(secret_key):
+                payload[secret_key] = "***REDACTED***"
+        try:
+            from skillopt.model.qwen_backend import OPTIMIZER_CONFIG, TARGET_CONFIG
+            payload["decoding"] = {
+                role: {key: getattr(config, key, None)
+                       for key in ("deployment", "max_tokens", "temperature",
+                                   "enable_thinking", "timeout_seconds")}
+                for role, config in (("target", TARGET_CONFIG),
+                                     ("optimizer", OPTIMIZER_CONFIG))}
+        except ImportError:
+            payload["decoding"] = {}
+        payload["decoding"]["omit_temperature_for"] = os.environ.get(
+            "QWEN_CHAT_OMIT_TEMPERATURE_FOR", "")
+        atomic_write_json(os.path.join(self.cfg.out_root, "config.json"), payload)
 
 
     def train(self) -> dict:
@@ -474,16 +956,22 @@ class EvoMoSkillTrainer:
 
 
 
-        if getattr(cfg, "p34_gate", False) and getattr(cfg, "gate_calibrate", False) \
-                and start_epoch == 1:
+        if getattr(cfg, "p34_gate", False) and getattr(cfg, "gate_calibrate", False):
             self._p34_calibrate()
+        self.library.runtime_signature = runtime_signature(cfg)
+        self._save_effective_config()
 
         for epoch in range(start_epoch, cfg.num_epochs + 1):
             t0 = time.time()
             epoch_dir = os.path.join(cfg.out_root, "epochs", f"e{epoch:02d}")
-            os.makedirs(epoch_dir, exist_ok=True)
             rec: dict = {"epoch": epoch, "timing": {}}
-
+            epoch_library = copy.deepcopy(self.library)
+            epoch_memory = copy.deepcopy(self.memory)
+            epoch_teacher_cache = copy.deepcopy(self._teacher_traj_cache)
+            epoch_teacher_meta = copy.deepcopy(self._teacher_traj_meta)
+            epoch_teacher_trajectories = copy.deepcopy(self._teacher_trajectories)
+            self._begin_epoch(epoch)
+            os.makedirs(epoch_dir, exist_ok=True)
 
             self.router.current_epoch = epoch
 
@@ -521,9 +1009,25 @@ class EvoMoSkillTrainer:
             except Exception as e:  # noqa: BLE001
                 import traceback
                 traceback.print_exc()
+                self.library = epoch_library
+                self.memory = epoch_memory
+                self._teacher_traj_cache = epoch_teacher_cache
+                self._teacher_traj_meta = epoch_teacher_meta
+                self._teacher_trajectories = epoch_teacher_trajectories
+                self._restore_epoch_state(epoch)
                 rec["error"] = str(e)
+                rec["completed"] = False
+                rec["wall_s"] = round(time.time() - t0, 1)
+                rec["snapshot"] = self.library.snapshot_summary()
+                self.history.append(rec)
+                self._save_history()
+                self._finish_epoch(epoch)
+                raise RuntimeError(
+                    f"epoch {epoch} failed; library and optimizer state rolled back") from e
             finally:
                 self.router.set_jsonl(None)
+
+            rec["completed"] = True
 
             rec["wall_s"] = round(time.time() - t0, 1)
             rec["snapshot"] = self.library.snapshot_summary()
@@ -552,10 +1056,15 @@ class EvoMoSkillTrainer:
                 else:
                     self._zero_growth = getattr(self, "_zero_growth", 0) + 1
                 rec["zero_growth_streak"] = self._zero_growth
+            if getattr(self, "_last_residuals_val", None):
+                rec["residuals_val"] = copy.deepcopy(self._last_residuals_val)
             self.history.append(rec)
-            self._save_history()
             self.library.meta["epochs_completed"] = epoch
+            self.library.meta["committed_history"] = copy.deepcopy(
+                [item for item in self.history if not item.get("error")])
             self.library.save()
+            self._save_history()
+            self._finish_epoch(epoch)
 
 
 
@@ -665,8 +1174,10 @@ class EvoMoSkillTrainer:
                     break
 
         self._promote_final()
+        self._save_effective_config()
         self._v6_close_env()
-        return {"epochs": len(self.history), "final": self.library.snapshot_summary()}
+        return {"epochs": sum(1 for rec in self.history if not rec.get("error")),
+                "final": self.library.snapshot_summary()}
 
 
     def _sb_v5_seed_playoff(self, seed_v1: str, epoch_dir: str,
@@ -770,10 +1281,10 @@ class EvoMoSkillTrainer:
         cur_lib = os.path.join(cfg.out_root, "library.json")
         try:
             if os.path.exists(cur_shared):
-                os.replace(cur_shared, cur_shared.replace(
+                shutil.copy2(cur_shared, cur_shared.replace(
                     "shared.md", "shared_lastepoch.md"))
             if os.path.exists(cur_lib):
-                os.replace(cur_lib, cur_lib.replace(
+                shutil.copy2(cur_lib, cur_lib.replace(
                     "library.json", "library_lastepoch.json"))
         except OSError as e:
             print(f"  [sb_v5] WARN: backup before delivery failed ({e})",
@@ -1245,13 +1756,7 @@ class EvoMoSkillTrainer:
             scores = lib.meta.setdefault("sb_val_scores", {})
             gate_scores = lib.meta.setdefault("sb_gate_scores", {}) \
                 if _v5_pool else None
-            if _v5_pool:
-
-
-                _reuse = ckpt_leg is not None \
-                    and len(ckpt_leg) == len(score_items)
-            else:
-                _reuse = ckpt_leg is not None
+            _reuse = _same_result_pool(ckpt_leg, score_items)
             if _reuse:
                 score_leg = ckpt_leg
             elif str(epoch) not in scores:
@@ -1647,7 +2152,9 @@ class EvoMoSkillTrainer:
                     from .baseline_store import BaselineStore
                     store = BaselineStore(cfg.out_root)
                     clone, trials = ct
-                    n_rec = store.record_trials(clone, trials, epoch)
+                    n_rec = store.record_trials(
+                        clone, trials, epoch,
+                        tasks=list(roles.get("anchor") or roles.get("gate") or []))
                     rec["baseline_recorded"] = n_rec
                     print(f"  [epoch {epoch}] baseline store: +{n_rec} K-trial "
                           f"entries from the committed run (next epoch's "
@@ -1658,7 +2165,9 @@ class EvoMoSkillTrainer:
                         and getattr(cfg, "gate_baseline_memo", False):
                     from .baseline_store import BaselineStore
                     store = BaselineStore(cfg.out_root)
-                    n_rec = sum(store.record_run(run_lib, res, epoch)
+                    n_rec = sum(store.record_run(
+                        run_lib, res, epoch,
+                        tasks=list(roles.get("anchor") or roles.get("gate") or []))
                                 for run_lib, res in committed_runs)
                     rec["baseline_recorded"] = n_rec
                     print(f"  [epoch {epoch}] baseline store: +{n_rec} entries from "
@@ -2921,10 +3430,10 @@ class EvoMoSkillTrainer:
                     cur_lib = os.path.join(self.cfg.out_root, "library.json")
                     try:
                         if os.path.exists(cur_shared):
-                            os.replace(cur_shared, cur_shared.replace(
+                            shutil.copy2(cur_shared, cur_shared.replace(
                                 "shared.md", "shared_lastepoch.md"))
                         if os.path.exists(cur_lib):
-                            os.replace(cur_lib, cur_lib.replace(
+                            shutil.copy2(cur_lib, cur_lib.replace(
                                 "library.json", "library_lastepoch.json"))
                         with open(ck_shared, encoding="utf-8") as f:
                             best_body = f.read()
@@ -2947,12 +3456,11 @@ class EvoMoSkillTrainer:
                               flush=True)
 
         self.library.save()
-        with open(os.path.join(self.cfg.out_root, "final_summary.json"), "w") as f:
-            json.dump({
-                "snapshot": self.library.snapshot_summary(),
-                "epochs": len(self.history),
-                "history": self.history,
-            }, f, ensure_ascii=False, indent=2)
+        atomic_write_json(os.path.join(self.cfg.out_root, "final_summary.json"), {
+            "snapshot": self.library.snapshot_summary(),
+            "epochs": sum(1 for rec in self.history if not rec.get("error")),
+            "history": self.history,
+        })
         print(f"\n  [final] K={self.library.K} shared_tok={self.library.shared_tokens()} "
               f"avg_routed_tok={round(self.library.avg_routed_tokens(),1)}", flush=True)
 
@@ -3643,6 +4151,9 @@ class EvoMoSkillTrainer:
         snap_lib = SkillLibrary.load_or_init(snap_dir, lib.kmax,
                                              lib.m_birth, lib.m_gate)
         snap_lib.detox_on_inject = getattr(lib, "detox_on_inject", True)
+        snap_lib.runtime_signature = getattr(lib, "runtime_signature", "")
+        snap_lib.sb_data_root = getattr(lib, "sb_data_root", "")
+        snap_lib.router_mode = getattr(lib, "router_mode", "")
         best_trials = self._v5_measure_arm(snap_lib, pool, K, epoch_dir,
                                            "v6guard_best", None,
                                            store=store, ledger=ledger,
@@ -3794,7 +4305,7 @@ class EvoMoSkillTrainer:
             else:
                 trials = fresh
             if use_store and store is not None:
-                store.record_trials(lib_clone, trials, epoch)
+                store.record_trials(lib_clone, fresh, epoch, tasks=missing)
         return trials
 
     def _v11_fresh_confirm(self, fam: str, v: dict, base_clone, cand_clone,
@@ -4761,7 +5272,7 @@ class EvoMoSkillTrainer:
                     self._v5_polish_replace(expert, cand, v, epoch, rec)
                     grew = True
                 if grew:
-                    store.record_trials(cand_clone, v_new, epoch)
+                    store.record_trials(cand_clone, v_new, epoch, tasks=m["all"])
                     self._v5_warm_router_cache(v_new)
                     self.memory.clear_wip_base(
                         f"new:{fam}" if mode == "birth"
@@ -4838,7 +5349,7 @@ class EvoMoSkillTrainer:
                           note=f"SQ family section {fam} +{v.get('margin'):g}")
             lib.set_shared(cand["content"], ev)
             self._v11_router_cache_invalidate("qa family-section accept")
-            store.record_trials(cand_clone, v_new, epoch)
+            store.record_trials(cand_clone, v_new, epoch, tasks=m["all"])
             self._v5_warm_router_cache(v_new)
             self.memory.clear_wip_base(f"new:{fam}")
             self.memory.record_decision(
@@ -5213,7 +5724,7 @@ class EvoMoSkillTrainer:
                               note=f"v5 shared ratchet +{v.get('margin'):g}")
                 lib.set_shared(cand["content"], ev)
                 self._v11_router_cache_invalidate("shared accept")
-                store.record_trials(cand_clone, new_trials, epoch)
+                store.record_trials(cand_clone, new_trials, epoch, tasks=glob)
                 self._v5_warm_router_cache(new_trials)
                 rec["v5_shared"] = "accept"
                 self.memory.record_decision(
@@ -5958,7 +6469,7 @@ class EvoMoSkillTrainer:
 
 
 
-                    store.record_trials(base_clone, old_trials, epoch)
+                    store.record_trials(base_clone, old_extra, epoch, tasks=items)
                 keep = {k: v.get(k) for k in
                         ("screen_score", "fixed_detail", "regressed_detail",
                          "ledger", "captured", "capture_pool")}
@@ -6473,6 +6984,7 @@ class EvoMoSkillTrainer:
                 r.route_card = new_card
                 changed = True
         if changed:
+            lib.router_cache.clear()
             lib.save()
             print(f"  [epoch {epoch}][v9] route cards refreshed with "
                   f"training-side serve stats", flush=True)
@@ -6496,6 +7008,7 @@ class EvoMoSkillTrainer:
         vf = self.library.meta.setdefault("vacuum_fallback", {})
         if vf.get(fam) != best[0]:
             vf[fam] = best[0]
+            self.library.router_cache.clear()
             self.library.save()
             print(f"  [v9] vacuum fallback: {fam} → {best[0]} "
                   f"({best[1][0]}/{best[1][1]} surrogate wins)", flush=True)
@@ -6588,7 +7101,8 @@ class EvoMoSkillTrainer:
                            else valids[fam][str(it["id"])][k_i]
                            for it in m["all"]] for k_i in range(K)]
                 base_trials[fam] = merged
-                store.record_trials(base_clone, merged, epoch)
+                store.record_trials(base_clone, fresh[fam], epoch,
+                                    tasks=missings[fam])
                 anchor_ids = {str(it["id"]) for it in m["anchor"]}
                 base_anchor = self._v5_anchor_total(base_trials[fam],
                                                     anchor_ids)
@@ -7456,7 +7970,7 @@ class EvoMoSkillTrainer:
                 if v.get("accept") and final_top > 0:
                     self._v5_polish_replace(expert, cand, v, epoch, rec)
                     grew_any = True
-                    store.record_trials(clone, new_m, epoch)
+                    store.record_trials(clone, new_m, epoch, tasks=m["all"])
                     self._v5_warm_router_cache(new_m)
                     self.memory.clear_wip_base(f"routed:{expert.id}")
                     self.memory.record_decision(
@@ -7953,7 +8467,7 @@ class EvoMoSkillTrainer:
                      "fixed_detail", "regressed_detail")}
                 if v.get("accept"):
                     accepted_news.append((fam, nc, v, cand_clone,
-                                          v_new))
+                                          v_new, m["all"]))
                 else:
                     self._v5_birth_reject(fam, nc, v.get("why", ""), epoch,
                                           rec, verdict=v)
@@ -7969,10 +8483,11 @@ class EvoMoSkillTrainer:
                               note="v5 cold-start shared ratchet")
                 lib.set_shared(pkg["shared"]["content"], ev)
                 grew = True
-            for fam, nc, v, cand_clone, new_trials in accepted_news:
+            for fam, nc, v, cand_clone, new_trials, measure_items in accepted_news:
                 if self._v5_commit_apprentice(nc, fam, v, epoch, rec):
                     grew = True
-                    store.record_trials(cand_clone, new_trials, epoch)
+                    store.record_trials(cand_clone, new_trials, epoch,
+                                        tasks=measure_items)
                     self._v5_warm_router_cache(new_trials)
 
 

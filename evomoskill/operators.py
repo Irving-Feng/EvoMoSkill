@@ -210,7 +210,7 @@ def _verify_structural(library: SkillLibrary, clone: SkillLibrary, cfg, router: 
                 epoch = 0
             miss = _run_fresh_env(missing, library, router, cfg,
                                   os.path.join(epoch_dir, f"{name}_old_fill"))
-            store.record_run(library, miss, epoch)
+            store.record_run(library, miss, epoch, tasks=missing)
             old_results = old_results + list(miss)
     else:
         old_cache = os.path.join(epoch_dir, "old_anchor", "results.jsonl")

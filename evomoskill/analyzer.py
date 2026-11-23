@@ -165,19 +165,20 @@ def analyze_batch(results: list[dict], library: SkillLibrary, cfg,
 
     tasks_args = [(r, library, cfg, pred_dir, teacher_ref_dir, i, len(targets), memory)
                   for i, r in enumerate(targets)]
-    out: list[dict] = []
+    records: list[dict | None] = [None] * len(tasks_args)
     with ThreadPoolExecutor(max_workers=cfg.analyst_workers) as ex:
-        futs = {ex.submit(analyze_task, a): a for a in tasks_args}
+        futs = {ex.submit(analyze_task, a): i for i, a in enumerate(tasks_args)}
         for fut in as_completed(futs):
+            i = futs[fut]
             try:
-                rec = fut.result()
+                records[i] = fut.result()
             except Exception:
-                rec = None
+                records[i] = None
+            rec = records[i]
             if rec and rec.get("lessons"):
-                out.append(rec)
-                print(f"    [analyzer] {len(out)}/{len(targets)} "
-                      f"task={rec['task_id'][:40]}  lessons={len(rec['lessons'])}",
-                      flush=True)
+                print(f"    [analyzer] task={rec['task_id'][:40]}  "
+                      f"lessons={len(rec['lessons'])}", flush=True)
+    out = [rec for rec in records if rec and rec.get("lessons")]
     print(f"    [analyzer done] {len(out)} tasks analyzed, "
           f"{sum(len(r['lessons']) for r in out)} lessons total", flush=True)
     return out
@@ -211,15 +212,17 @@ def analyze_robustness(win_results: list[dict], library: SkillLibrary, cfg,
                    ROBUSTNESS_INSTRUCTION)
                   for i, r in enumerate(win_results)]
     lessons: list[dict] = []
+    records: list[dict | None] = [None] * len(tasks_args)
     with ThreadPoolExecutor(max_workers=cfg.analyst_workers) as ex:
-        futs = {ex.submit(analyze_task, a): a for a in tasks_args}
+        futs = {ex.submit(analyze_task, a): i for i, a in enumerate(tasks_args)}
         for fut in as_completed(futs):
             try:
-                rec = fut.result()
+                records[futs[fut]] = fut.result()
             except Exception:
-                rec = None
-            if rec and rec.get("lessons"):
-                lessons.extend(rec["lessons"])
+                records[futs[fut]] = None
+    for rec in records:
+        if rec and rec.get("lessons"):
+            lessons.extend(rec["lessons"])
     print(f"    [robustness] {len(win_results)} winning trajectories audited → "
           f"{len(lessons)} fragility lessons", flush=True)
     return lessons

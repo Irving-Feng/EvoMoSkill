@@ -16,10 +16,32 @@ from skillopt.envs.alfworld.rollout import (
 )
 from skillopt.model import chat_optimizer, chat_target
 
+from .data_integrity import safe_task_id as _safe_task_id
+
 ALF_ACTOR_SYSTEM = "You are an expert agent operating in the ALFRED Embodied Environment."
 
 
+def _validated_result_ids(items: list[dict], result_ids: list[str] | None) -> list[str]:
+    if result_ids is not None and len(result_ids) != len(items):
+        raise ValueError("result_ids must contain exactly one ID per item")
+    ids = [
+        _safe_task_id(result_ids[idx] if result_ids is not None
+                      else item.get("id", f"item_{idx:04d}"))
+        for idx, item in enumerate(items)
+    ]
+    if len(set(ids)) != len(ids):
+        raise ValueError("result IDs must be unique within a rollout batch")
+    return ids
 
+
+def _validated_slot_ids(result_ids: list[str] | None, count: int) -> list[str]:
+    if result_ids is not None and len(result_ids) != count:
+        raise ValueError("result_ids must contain exactly one ID per environment slot")
+    ids = [_safe_task_id(result_ids[idx] if result_ids is not None
+                         else f"env_{idx:03d}") for idx in range(count)]
+    if len(set(ids)) != len(ids):
+        raise ValueError("result IDs must be unique within a rollout batch")
+    return ids
 
 
 
@@ -197,12 +219,12 @@ def run_scienceworld_batch_with_chatfn(
         os.makedirs(pred_dir, exist_ok=True)
     fr_stats = {"total": 0, "steps": 0}
     n = len(items)
+    safe_result_ids = _validated_result_ids(items, result_ids)
     results: list[dict | None] = [None] * n
 
     def _one(idx: int):
         item = items[idx]
-        tid = (str(result_ids[idx]) if result_ids and idx < len(result_ids)
-               else str(item.get("id", f"env_{idx:03d}")))
+        tid = safe_result_ids[idx]
         return idx, _sw_episode(
             item, tid, skill_fn=(skill_fn if inject_skill else None),
             skill_prompt_const=skill_prompt_const, chat_fn=chat_fn, role=role,
@@ -286,18 +308,20 @@ def set_qa_output_contract(slot_first: bool = False,
     _QA_CONTRACT["checklist"] = bool(checklist)
 
 
-def _qa_contract_suffix() -> str:
+def _qa_contract_suffix(contract: dict | None = None) -> str:
+    contract = _QA_CONTRACT if contract is None else contract
     parts = []
-    if _QA_CONTRACT.get("slot_first"):
+    if contract.get("slot_first"):
         parts.append(_QA_SLOT_FIRST_BLOCK)
-    if _QA_CONTRACT.get("checklist"):
+    if contract.get("checklist"):
         parts.append(_QA_CHECKLIST_BLOCK)
     return "\n".join(parts)
 
 
 def _searchqa_episode(item: dict, task_id: str, *, skill_fn,
                       skill_prompt_const: str, chat_fn, role: str,
-                      pred_dir: str, max_completion_tokens: int) -> dict:
+                      pred_dir: str, max_completion_tokens: int,
+                      qa_contract: dict | None = None) -> dict:
     from skillopt.envs.searchqa.evaluator import evaluate
     from skillopt.envs.searchqa.rollout import _build_system, _build_user
 
@@ -330,14 +354,14 @@ def _searchqa_episode(item: dict, task_id: str, *, skill_fn,
 
 
 
-        _suffix = _qa_contract_suffix()
+        _suffix = _qa_contract_suffix(qa_contract)
         if _suffix:
             system = system.rstrip() + "\n\n" + _suffix
         user = _build_user(question, context)
         response = chat_fn(system=system, user=user,
                            max_completion_tokens=max_completion_tokens,
                            retries=5, stage=f"{role}_rollout",
-                           timeout=120)
+                           timeout=None)
         response = (response or "").strip()
         ev = evaluate(response, gold)
         result.update({
@@ -389,6 +413,7 @@ def run_searchqa_batch_with_chatfn(
     result_ids: list[str] | None = None,
     inject_skill: bool = True,
     temperature: float | None = None,
+    qa_contract: dict | None = None,
 ) -> list[dict]:
     """Run searchqa batch with chatfn."""
     import concurrent.futures
@@ -400,16 +425,19 @@ def run_searchqa_batch_with_chatfn(
     if pred_dir:
         os.makedirs(pred_dir, exist_ok=True)
     n = len(items)
+    safe_result_ids = _validated_result_ids(items, result_ids)
+    contract = (dict(_QA_CONTRACT if qa_contract is None else qa_contract)
+                if inject_skill else {})
     results: list[dict | None] = [None] * n
 
     def _one(idx: int):
         item = items[idx]
-        tid = (str(result_ids[idx]) if result_ids and idx < len(result_ids)
-               else str(item.get("id", f"item_{idx:04d}")))
+        tid = safe_result_ids[idx]
         return idx, _searchqa_episode(
             item, tid, skill_fn=(skill_fn if inject_skill else None),
             skill_prompt_const=skill_prompt_const, chat_fn=chat_fn, role=role,
-            pred_dir=pred_dir, max_completion_tokens=max_completion_tokens)
+            pred_dir=pred_dir, max_completion_tokens=max_completion_tokens,
+            qa_contract=contract)
 
     workers = max(1, min(int(max_api_workers), n)) if n else 1
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
@@ -559,7 +587,9 @@ def _sb_episode(item: dict, task_id: str, *, skill_fn, skill_prompt_const: str,
         "id": task_id, "task_type": task_type, "gamefile": gamefile,
         "task_description": instruction, "hard": 0, "soft": 0.0,
         "n_turns": 0, "agent_ok": True, "fail_reason": "", "role": role,
-        "n_cases": 0, "n_pass": 0,
+        "n_cases": 0, "n_pass": 0, "instruction": instruction,
+        "instruction_type": instruction_type, "answer_position": answer_position,
+        "answer_sheet": answer_sheet, "spreadsheet_path": sp,
     }
     try:
         cases = _find_test_cases(task_dir)
@@ -634,8 +664,11 @@ def _sb_episode(item: dict, task_id: str, *, skill_fn, skill_prompt_const: str,
                 messages.append({"role": "user", "content": fb})
                 conversation.append({"role": "user", "content": fb})
                 continue
+            execution_timeout = min(
+                120, max(1, int(deadline - _time.time()))) \
+                if deadline is not None else 120
             ok, err = run_generated_code(code, first_input, first_pred,
-                                         timeout=120)
+                                         timeout=execution_timeout)
             if ok:
                 if gold_for_feedback and answer_position:
                     ev0 = evaluate(first_pred, first_gold, instruction_type,
@@ -668,7 +701,14 @@ def _sb_episode(item: dict, task_id: str, *, skill_fn, skill_prompt_const: str,
                          else os.path.join(
                              data_root, f"_evomoskill_tmp_{task_id}_{no}_pred.xlsx"))
             if not os.path.exists(pred_path):
-                ok_exec, err = run_generated_code(code, ip, pred_path)
+                if deadline is not None and _time.time() >= deadline:
+                    result["fail_reason"] = result["fail_reason"] or "task-timeout"
+                    break
+                execution_timeout = min(
+                    120, max(1, int(deadline - _time.time()))) \
+                    if deadline is not None else 120
+                ok_exec, err = run_generated_code(
+                    code, ip, pred_path, timeout=execution_timeout)
                 if not ok_exec:
                     if not result["fail_reason"]:
                         tail = (err.strip().splitlines()[-1][:200]
@@ -739,12 +779,12 @@ def run_spreadsheetbench_batch_with_chatfn(
     if pred_dir:
         os.makedirs(pred_dir, exist_ok=True)
     n = len(items)
+    safe_result_ids = _validated_result_ids(items, result_ids)
     results: list[dict | None] = [None] * n
 
     def _one(idx: int):
         item = items[idx]
-        tid = (str(result_ids[idx]) if result_ids and idx < len(result_ids)
-               else str(item.get("id", f"item_{idx:04d}")))
+        tid = safe_result_ids[idx]
         return idx, _sb_episode(
             item, tid, skill_fn=(skill_fn if inject_skill else None),
             skill_prompt_const=skill_prompt_const, messages_fn=messages_fn,
@@ -854,6 +894,7 @@ def run_alfworld_batch_with_chatfn(
     skill_prompt_const = _build_skill_prompt(skill_content) if inject_skill else ""
     obs, infos = env_manager.reset({})
     env_num = len(obs["text"])
+    safe_result_ids = _validated_slot_ids(result_ids, env_num)
     env_dones = [False] * env_num
     overall_success = [False] * env_num
 
@@ -969,8 +1010,7 @@ def run_alfworld_batch_with_chatfn(
         os.makedirs(pred_dir, exist_ok=True)
     for i in range(env_num):
         won = overall_success[i]
-        task_id = (str(result_ids[i]) if result_ids and i < len(result_ids)
-                   else f"env_{i:03d}")
+        task_id = safe_result_ids[i]
         fail_reason = "" if won else (
             f"Timeout after {max_steps} steps" if not env_dones[i]
             else "Episode ended without completing the task")
@@ -1222,6 +1262,7 @@ def _run_alfworld_batch_subset(
         return resp or ""
 
     wanted = [os.path.realpath(g) for g in wanted_gamefiles]
+    safe_result_ids = _validated_slot_ids(result_ids, len(wanted))
     remaining = {g: i for i, g in enumerate(wanted)}
     results: list[dict | None] = [None] * len(wanted)
     pred_dir = os.path.join(out_dir, "predictions") if out_dir else ""
@@ -1363,8 +1404,7 @@ def _run_alfworld_batch_subset(
             if slot is None:
                 continue
             won = overall_success[i]
-            task_id = (str(result_ids[slot]) if result_ids and slot < len(result_ids)
-                       else f"env_{slot:03d}")
+            task_id = safe_result_ids[slot]
             fail_reason = "" if won else (
                 f"Timeout after {max_steps} steps" if not env_dones[i]
                 else "Episode ended without completing the task")

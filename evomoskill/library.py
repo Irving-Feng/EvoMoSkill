@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -15,6 +16,37 @@ from typing import Any
 
 def _safe_id(prefix: str, n: int) -> str:
     return f"{prefix}{n:03d}"
+
+
+def fsync_directory(path: str) -> None:
+    descriptor = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def _atomic_write_text(path: str, text: str) -> None:
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=f".{os.path.basename(path)}.",
+                               suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(tmp, path)
+        fsync_directory(directory)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def atomic_write_json(path: str, payload: Any) -> None:
+    """Atomically publish deterministic, human-readable JSON."""
+    _atomic_write_text(path, json.dumps(
+        payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
 
 
 @dataclass
@@ -202,6 +234,7 @@ class SkillLibrary:
 
     def add_routed(self, sk: RoutedSkill) -> None:
         self.routed.append(sk)
+        self.router_cache.clear()
         self._write_routed_body(sk)
 
     def replace_routed_content(self, rid: str, content: str, route_card: str,
@@ -212,6 +245,7 @@ class SkillLibrary:
         r.content = content
         r.route_card = route_card
         r.signature_keywords = signature
+        self.router_cache.clear()
         r.add_evidence(ev)
         r.record_lineage("rewrite", ev.epoch, gate_delta=ev.gate_delta)
         self._write_routed_body(r)
@@ -250,6 +284,7 @@ class SkillLibrary:
         if r is None or r.status != "active":
             return
         r.status = "dormant"
+        self.router_cache.clear()
         r.record_lineage("retire", epoch, reason=reason)
         self.dormant.append(r)
         self.routed = [x for x in self.routed if x.id != rid]
@@ -258,6 +293,7 @@ class SkillLibrary:
         for i, r in enumerate(self.dormant):
             if r.id == rid:
                 r.status = "active"
+                self.router_cache.clear()
                 r.record_lineage("revive", epoch)
                 self.routed.append(r)
                 self.dormant.pop(i)
@@ -325,6 +361,7 @@ class SkillLibrary:
                                 gate_delta=ev.gate_delta, operator="split"))
         b.record_lineage("split", ev.epoch, from_id=src_id, role="B")
         self.routed.append(b)
+        self.router_cache.clear()
         self._write_routed_body(a)
         self._write_routed_body(b)
         return a, b
@@ -335,11 +372,17 @@ class SkillLibrary:
         rec = {"task_id": task_id, "task_desc": task_desc, "task_type": task_type,
                "routed_id": routed_id, "epoch": epoch, "conf": conf}
         self.assignments.append(rec)
+        self.assignments.sort(key=lambda item: (
+            int(item.get("epoch", 0) or 0), str(item.get("task_id") or ""),
+            str(item.get("routed_id") or ""), str(item.get("task_desc") or "")))
+        if getattr(self, "router_mode", "") == "knn":
+            self.router_cache.clear()
 
         if routed_id:
             r = self.by_id(routed_id)
             if r is not None and task_id not in r.support_task_ids:
                 r.support_task_ids.append(task_id)
+                r.support_task_ids.sort()
 
     def cache_route(self, task_desc_key: str, routed_id: str | None) -> None:
         self.router_cache[task_desc_key] = routed_id or "none"
@@ -352,46 +395,50 @@ class SkillLibrary:
 
 
     def _write_shared_body(self) -> None:
-        os.makedirs(self.out_root, exist_ok=True)
-        with open(os.path.join(self.out_root, "shared.md"), "w", encoding="utf-8") as f:
-            f.write(self.shared.content)
+        _atomic_write_text(os.path.join(self.out_root, "shared.md"),
+                           self.shared.content)
 
     def _write_routed_body(self, sk: RoutedSkill) -> None:
-        os.makedirs(self._routed_dir, exist_ok=True)
-        with open(os.path.join(self._routed_dir, f"{sk.id}.md"), "w", encoding="utf-8") as f:
-            f.write(sk.content)
-        with open(os.path.join(self._routed_dir, f"{sk.id}.meta.json"), "w",
-                  encoding="utf-8") as f:
-            json.dump(sk.to_dict(), f, ensure_ascii=False, indent=2)
+        _atomic_write_text(os.path.join(self._routed_dir, f"{sk.id}.md"),
+                           sk.content)
+        atomic_write_json(os.path.join(self._routed_dir, f"{sk.id}.meta.json"),
+                          sk.to_dict())
 
     def save(self) -> None:
         os.makedirs(self.out_root, exist_ok=True)
         self._write_shared_body()
         for r in list(self.routed) + list(self.dormant):
             self._write_routed_body(r)
-        with open(os.path.join(self.out_root, "library.json"), "w", encoding="utf-8") as f:
-            json.dump({
-                "kmax": self.kmax, "m_birth": self.m_birth, "m_gate": self.m_gate,
-                "shared": self.shared.to_dict(),
-                "routed": [r.to_dict() for r in self.routed],
-                "dormant": [r.to_dict() for r in self.dormant],
-                "meta": self.meta,
-            }, f, ensure_ascii=False, indent=2)
-        with open(os.path.join(self.out_root, "route_cards.json"), "w", encoding="utf-8") as f:
-            json.dump(self.route_cards(), f, ensure_ascii=False, indent=2)
-        with open(os.path.join(self.out_root, "assignments.jsonl"), "w",
-                  encoding="utf-8") as f:
-            for rec in self.assignments:
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        with open(os.path.join(self.out_root, "router_cache.json"), "w",
-                  encoding="utf-8") as f:
-            json.dump(self.router_cache, f, ensure_ascii=False, indent=2)
 
+        # The index embeds every piece of state needed to reconstruct the
+        # library. Publishing it is the sole consistency commit point; the
+        # sidecar files below are compatibility/inspection exports only.
+        index = {
+            "storage_version": 2,
+            "kmax": self.kmax, "m_birth": self.m_birth, "m_gate": self.m_gate,
+            "shared": self.shared.to_dict(),
+            "routed": [r.to_dict() for r in self.routed],
+            "dormant": [r.to_dict() for r in self.dormant],
+            "meta": self.meta,
+            "assignments": self.assignments,
+            "router_cache": self.router_cache,
+            "precedents": self.precedents,
+        }
+        atomic_write_json(os.path.join(self.out_root, "library.json"), index)
 
-        if self.precedents:
-            with open(os.path.join(self.out_root, "precedents.json"), "w",
-                      encoding="utf-8") as f:
-                json.dump(self.precedents, f, ensure_ascii=False, indent=2)
+        # Compatibility exports are always derived from the committed index
+        # state, never exposed ahead of that commit point.
+        atomic_write_json(os.path.join(self.out_root, "route_cards.json"),
+                          self.route_cards())
+        assignment_text = "".join(
+            json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n"
+            for rec in self.assignments)
+        _atomic_write_text(os.path.join(self.out_root, "assignments.jsonl"),
+                           assignment_text)
+        atomic_write_json(os.path.join(self.out_root, "router_cache.json"),
+                          self.router_cache)
+        atomic_write_json(os.path.join(self.out_root, "precedents.json"),
+                          self.precedents)
 
     @classmethod
     def load_or_init(cls, out_root: str, kmax: int, m_birth: int = 4,
@@ -399,6 +446,11 @@ class SkillLibrary:
         lib = cls(out_root, kmax, m_birth, m_gate)
         idx = os.path.join(out_root, "library.json")
         if not os.path.exists(idx):
+            orphaned = ("shared.md", "routed", "assignments.jsonl",
+                        "router_cache.json", "library_lastepoch.json")
+            if any(os.path.exists(os.path.join(out_root, name)) for name in orphaned):
+                raise FileNotFoundError(
+                    f"skill library index is missing from non-empty library directory: {idx}")
             return lib
         with open(idx, encoding="utf-8") as f:
             d = json.load(f)
@@ -409,6 +461,13 @@ class SkillLibrary:
         lib.routed = [RoutedSkill.from_dict(r) for r in d.get("routed", [])]
         lib.dormant = [RoutedSkill.from_dict(r) for r in d.get("dormant", [])]
         lib.meta = d.get("meta", lib.meta)
+        if d.get("storage_version", 0) >= 2:
+            lib.assignments = list(d.get("assignments", []))
+            lib.router_cache = dict(d.get("router_cache", {}))
+            lib.precedents = {
+                str(family): list(cards)
+                for family, cards in d.get("precedents", {}).items()}
+            return lib
         ap = os.path.join(out_root, "assignments.jsonl")
         if os.path.exists(ap):
             with open(ap, encoding="utf-8") as f:
@@ -556,9 +615,13 @@ class SkillLibrary:
                 family=str(nr.get("family") or ""))
             clone.routed.append(sk)
         clone.assignments = list(self.assignments)
-        clone.router_cache = dict(self.router_cache)
+        clone.router_cache = ({} if routed_overrides or add_routed
+                              else dict(self.router_cache))
         clone.meta = dict(self.meta)
         clone.detox_on_inject = getattr(self, "detox_on_inject", True)
+        clone.runtime_signature = getattr(self, "runtime_signature", "")
+        clone.sb_data_root = getattr(self, "sb_data_root", "")
+        clone.router_mode = getattr(self, "router_mode", "")
 
 
 

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import importlib.util
 import json
 import os
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 def _split_counts(root: Path) -> dict:
@@ -23,6 +24,29 @@ def _split_counts(root: Path) -> dict:
         else:
             counts[name] = "missing"
     return counts
+
+
+def _missing_installed_resources() -> list[str]:
+    """Check every runtime resource recorded by an installed distribution.
+
+    Wheel ``RECORD`` retains the expected inventory even when a file is later
+    deleted. Source/editable installs may not enumerate package files, so the
+    explicit core resource checks below remain as a fallback.
+    """
+    try:
+        dist = importlib.metadata.distribution("evomoskill")
+    except importlib.metadata.PackageNotFoundError:
+        return []
+    missing = []
+    for member in dist.files or []:
+        path = PurePosixPath(str(member))
+        if not path.parts or path.parts[0] not in {"evomoskill", "skillopt"}:
+            continue
+        if path.suffix not in {".json", ".md", ".toml", ".txt", ".yaml"}:
+            continue
+        if not Path(dist.locate_file(member)).is_file():
+            missing.append(str(path))
+    return sorted(set(missing))
 
 
 def main() -> int:
@@ -63,6 +87,8 @@ def main() -> int:
         "data/manifests/searchqa/test/items.json",
     ]
     missing_resources += [name for name in release_resources if not (root / name).is_file()]
+    missing_resources += _missing_installed_resources()
+    missing_resources = sorted(set(missing_resources))
     report = {
         "python": sys.version.split()[0],
         "python_supported": sys.version_info >= (3, 10),
