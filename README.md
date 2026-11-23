@@ -1,5 +1,7 @@
 <div align="center">
 
+![A single search rule helps the agent find the apple but miss the cup. Routing to different experts lets the agent complete both tasks.](docs/figures/evomoskill-motivation.png)
+
 # EvoMoSkill
 
 **Evolving a Mixture-of-Skills for LLM Agents**

@@ -1,7 +1,8 @@
 include README.md LICENSE NOTICE SECURITY.md CONTRIBUTING.md CITATION.cff .gitignore .env.example requirements.txt mkdocs.yml
 include docs/METHOD.md docs/REPRODUCTION.md docs/index.md docs/contributing.md
 include docs/guide/configuration.md docs/guide/data.md docs/guide/installation.md docs/guide/library.md docs/guide/quickstart.md
-include docs/reference/cli.md docs/reference/environment.md docs/figures/evomoskill-overview.png
+include docs/reference/cli.md docs/reference/environment.md
+include docs/figures/evomoskill-motivation.png docs/figures/evomoskill-overview.png
 include configs/README.md configs/quickstart/searchqa.yaml
 include configs/paper/alfworld.yaml configs/paper/scienceworld.yaml configs/paper/searchqa.yaml configs/paper/spreadsheetbench.yaml
 include data/README.md
