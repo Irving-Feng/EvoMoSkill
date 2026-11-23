@@ -1,0 +1,11 @@
+# Core runtime dependencies; pyproject.toml is authoritative.
+openai>=1.30.0
+pyyaml>=6.0
+numpy>=1.24.0
+openpyxl>=3.1.0
+azure-identity>=1.15.0
+azure-core>=1.30.0
+httpx>=0.27.0
+
+# Optional benchmark and development dependencies are defined as extras:
+# pip install -e ".[alfworld,scienceworld,searchqa,spreadsheet,dev]"

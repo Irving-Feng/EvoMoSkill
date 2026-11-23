@@ -1,0 +1,8 @@
+# Method configuration for evomoskill.
+# Read by core/skill_runner.py and generate_skills.py.
+
+# max_rounds = number of training epochs over the train instances (1-4).
+# Each epoch attempts every train instance once; failures trigger teacher
+# diagnosis + gated skill acceptance. 2 epochs keeps CLI-session cost bounded
+# (~8 attempts + up to 8 gate reruns per task).
+max_rounds = 2

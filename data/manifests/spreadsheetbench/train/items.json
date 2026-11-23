@@ -1,0 +1,643 @@
+[
+  {
+    "id": "32438",
+    "instruction": "How can I format the cells in column J to only display the standard time in 00:00:00 and AM/PM from I2, which contains both the date and the time in the format 'DD/MM/YYYY 00:00:00'? Using the =RIGHT(I2,8) function returns the time as a string of 8 numbers without the desired time formatting (e.g., 00:00:00), even after attempting to apply time formatting to the cell.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "J2:J4",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/32438"
+  },
+  {
+    "id": "398-14",
+    "instruction": "I have data across multiple sheets where I need to match and sum values from columns that are repeated across these sheets. To do this, I need to insert a column called 'BALANCE' which subtracts the 'RET' value from the 'SALE' columns. Whenever I add new sheets that have the same structure, the macro should be able to adapt to include them. The results, along with headers, should be compiled in the 'collection' sheet. Reference the values and logic of the existing rows, then complete the table for any missing information from the other sheets by adding it to the bottom of the current table, but do not alter the order of the original rows.  Make sure that rows are aggregated across all sheets where “TY” and “OR” are the same.  Additionally, instead of showing a formula in column G, it should display the calculated value, and any empty cells should show a hyphen instead of a zero, and any negatives should have a text color hex code of #FF0000, and column headers should be un-bolded and left-side aligned.  All other formatting should remain unchanged, and any new data added should match. Columns A, E, F, and G now align right, while columns B, C, and D align left. Make all text unbold, and font Calibri 11pts.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'COLLECTION'!A2:G9",
+    "answer_sheet": "COLLECTION",
+    "spreadsheet_path": "spreadsheet/398-14"
+  },
+  {
+    "id": "47766",
+    "instruction": "I am attempting to calculate my agent's yearly production which includes yearly bonuses that reset annually. In the Excel spreadsheet I attached, I have used SUMIF formulas to calculate their total production based on certain criteria, such as including \"*PE*\" in my searches: =SUMIF($H$8:$H$37,\"*PE*\",$C$8:$C$37), =SUMIF($H$41:$H$58,\"*PE*\",$C$41:$C$58), =SUMIF($H$62:$H$74,\"*PE*\",$C$62:$C$74). However, I am having trouble adapting these formulas to work with a date range for the start and end of the year, using closing dates that are found in Column F. I would like to find out how to modify these formulas or use a different approach to consider the date range for accurately calculating annual production. Please change the values in table J39:O53 to reflect the correct yearly totals.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "K40",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/47766"
+  },
+  {
+    "id": "48365",
+    "instruction": "How can I sum amounts from a data sheet using SUMIFS when a user can select up to 3 regions for a product, with an 'All' option that sums all amounts? I need a formula that can handle multiple region choices in one criteria using an 'OR' logic, or a more elegant alternative.SUMIFS(Data!$C:$C,Data!$A:$A,$C$2,Data!$B:$B,$C11)",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "'Dashboard'!C4",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/48365"
+  },
+  {
+    "id": "32255",
+    "instruction": "I'm not an expert with spreadsheets, but I have a specific problem I can't figure out. I'm working on a spreadsheet and have run into an issue regarding how to ignore empty or blank cells in a formula I'm using. The formula needs to perform a certain action only on cells that contain data, and I need help adjusting it accordingly. An example of my problem should be evident in the attached spreadsheet I've provided. How can I modify my formula to ignore these empty or blank cells?\nA10 through A13 has no data entered, I need column D to ignore these cells (i.e., empty), until there is data entered.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "D2:D13",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/32255"
+  },
+  {
+    "id": "10747",
+    "instruction": "I've attached a file containing a basic table and another table showing only a portion of that basic data. I've also included a formula that is supposed to extract the desired part, but it isn't working, and I can't identify the mistake. Could you please help me understand where I've gone wrong with the formula?\nIF((@$A$3:$A$8=$I3)*(@$B$3:$B$8=$J3),C3,0). The correct formula should sum the net profit from the first table based on the year and share no values in cells I3 and J3. It should be placed into cell K6.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "K6",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/10747"
+  },
+  {
+    "id": "50916",
+    "instruction": "How can I create an Excel school calendar where typing a cycle day number into a column automatically populates the classes for that day across each row? My children's school operates on a seven-day cycle, and there's a double period that could complicate matters. I want to avoid manual copy/paste because of irregular 'off days' that require adjusting the cycle day and associated classes. I managed a formula that works in one cell but am struggling to copy it across other cells as shown by the problems in cells C12, E12:H12, and D13:D14.   IF(A$12=A$2,C$2,IF(A$12=A$3,C$3,IF(A$12=A$4,C$4,IF(A$12=A$5,C$5,IF(A$12=A$6,C$6,IF(A$12=A$7,C$7,IF(A$12=A$8,C$8)))))))",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "C12:H14",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/50916"
+  },
+  {
+    "id": "577-40",
+    "instruction": "How can I delete entire rows in an Excel worksheet if both Column J and Column K are either blank or contain any of the following specific values: -, 0, $, $0, or $0.0? I need  solution other than formula or a VBA macro that performs this task without deleting rows where only one of the cells in Column J or K meets these criteria, as I need to retain rows where at least one of these columns contains actual data.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Sheet2'!A1:K54",
+    "answer_sheet": "Sheet2",
+    "spreadsheet_path": "spreadsheet/577-40"
+  },
+  {
+    "id": "35742",
+    "instruction": "I've created a spreadsheet to record the results of an upcoming horse show, which involves multiple sections and aggregate awards that need to be calculated. My IF functions seem to be working correctly, but I'm struggling to sum the scores at the end of the row. I've tried using the =VALUE, =SUM, and =SUMPRODUCT functions but haven't been successful. In my spreadsheet, I'm trying to add the results shown in the blue cells across to a green cell where I've manually entered the total. How can I correctly sum these values?",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "O4:O7",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/35742"
+  },
+  {
+    "id": "46121",
+    "instruction": "How do I configure Excel to read a date (month) on column A of the 'Transactions' sheet and then place the total amount spent in that month under the corresponding month and category on the '2022' sheet? Specifically, I have set up an income and expense tracker for my farm business where I input transactions on one sheet and categorize them. While I can tally the transactions based on selected categories, I'm struggling to get Excel to correctly allocate these tallied sums into the appropriate monthly column on a second sheet. As an example, a payment made in April is incorrectly being included in the March column on the second sheet.\n   \nMy current formula is:\nIF(Transactions!D3=Transactions!D2,\"\",SUMIF(Transactions!D:D,Transactions!D3,Transactions!C:C))\n\nWrite a formula in the income section of the '2022' sheet. Apply Currency formatting.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "'2022'!B5:M8",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/46121"
+  },
+  {
+    "id": "51090",
+    "instruction": "How can I calculate the difference between the total cartons received as indicated in Column M and the errors present in Columns N to R, while filtering for a specific warehouse (e.g., warehouse 27), error codes (specifically for each of II, IR, IT, OV, PI with code II in column N), date, and users (e.g., CHROGIL1, CHDSPOLJ, CHSJEFFE, CHBTHOMA for each error code) across a data set? Additionally, for the IR error code listed in Column O, I only want to include positive numbers from the Errors Table. The goal is to simplify a formula that can achieve this, as my current one is too complex and not providing the correct value, such as the expected 699 for Q2.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "Daily Numbers'!Q3:Q24",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/51090"
+  },
+  {
+    "id": "51249",
+    "instruction": "How do I create an Excel formula that outputs different results based on the text values of two different cells. For example, in D1, if B1 contains 'Description A' and B2 is blank, then D1 should display 'Single A'; if B1 contains 'Description B' and B2 is blank, then D1 should display 'Single B'; and if B1 contains 'Description A' and B2 contains 'Description B', then D1 should display 'Multiple'? I have also provided a sample spreadsheet showing the input and desired result. Do this output for each cell in column D that next to a cell that says \"Result:\". Fill any cells in column D with content with RGB: 226-239-218",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "D1,D5,D9",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/51249"
+  },
+  {
+    "id": "82-30",
+    "instruction": "How can I modify my VBA code to only copy and paste whole numbers from a range of columns (A to F) in the 'Raw Data' sheet, starting from row 1 and continuing across columns A to F in the 'Numbers' sheet, without including numbers with decimal points and ensuring a maximum of 6 numbers per row? You can refer to Manual Result sheet for outcome, and it should be in the exact same sorting order.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Numbers'!A1:F9",
+    "answer_sheet": "Numbers",
+    "spreadsheet_path": "spreadsheet/82-30"
+  },
+  {
+    "id": "56274",
+    "instruction": "I need an Excel formula that will automatically populate cells D9, D10, D11, and D12 with the Opening Balance, Debits, Credits, and Closing Balance respectively, based on the Fiscal Month in cell D7. The details and expected results are outlined in the attached excel sheet.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "D9:D12",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/56274",
+    "official_exclude": true
+  },
+  {
+    "id": "57445",
+    "instruction": "How can I create a formula in Column E on my Pricing Worksheet that will reference manually inputted data in Columns C and D and return the corresponding Cost data from a different worksheet named 'Package & Weight Data'? The table and necessary data are in an attached Excel file named 'Cost-Calculator.xlsx'.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "'Pricing'!E2:E5",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/57445"
+  },
+  {
+    "id": "46646",
+    "instruction": "How can I calculate the percentage of night shifts for a given month, considering a variable year range from 2010 to 2022. Take into account leap years and the specific days of the month. Please perform this task and fill out row 11 using the year value shown. Output the values in decimal format, such that a) a zero value has no decimal places, b) a value that only contains a single, non-zero decimal place has one decimal place, and c) all other values have nine decimal places.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "B11:M11",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/46646"
+  },
+  {
+    "id": "105-24",
+    "instruction": "In my Excel file, the 'Open' sheet contains IDs in Columns C and K. Find all these IDs and replace them with their respective Names. The corresponding Names for these IDs are located in Columns A and B of the 'Productivity' sheet. I require assistance with creating a macro or to automate this replacement process and also automatically consider any new additions to Columns A and B in the future for replacements. Do not create instructions, explanations, or a ID_Lookup_Helper tab. Do not create add data to any other columns other than C or K in the Open tab.  Do not hide any data.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Open'!C2:C23",
+    "answer_sheet": "Open",
+    "spreadsheet_path": "spreadsheet/105-24"
+  },
+  {
+    "id": "6239",
+    "instruction": "I'm creating an incentive program to reward my employees based on their performance and need help with setting it up in Excel. Employees have individual goals that range from any number between 0% to 100%. The 'Variance to Goal' is calculated as 1 - (Achieved/Goal), varying from - infinity to +infinity. Another parameter, 'Metric2', also ranges from - infinity to +infinity without a fixed goal. The incentive percentage is determined based on two filters: 'Goal' is divided into four buckets based on values ranging from 65% to 99%, and 'Variance to Goal' is noted within a range of 0% to more than 7% under each 'Goal' range. Then, 'Metric2' is divided into five buckets with values from -20% to +20%, and in each, the final incentive percentage an employee should receive is specified. For instance, if an employee has a 'Goal' between 65% to 74%, a 'Variance to Goal' between 0% to 3%, and a 'Metric2' between -20% to -10%, they should get a 3% incentive. If 'Metric2' was more than 20% under the same 'Goal' and 'Variance', they should get a 7% incentive. How can I set up Excel to calculate and output these incentive percentages based on the provided criteria and ranges?",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "G2:G19",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/6239"
+  },
+  {
+    "id": "414-20",
+    "instruction": "Delete all rows above the first occurrence of the text “Invoice No.” in column A. The macro should search for the phrase (case-insensitive) and delete everything above it, leaving the “Invoice No.” row and all rows below untouched.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Sheet1'!A4:A18",
+    "answer_sheet": "Sheet1",
+    "spreadsheet_path": "spreadsheet/414-20"
+  },
+  {
+    "id": "165-23",
+    "instruction": "Here's what I need: For Sheet 1, using VBA or alternative, delete all rows where column C is not the #N/A error value (Do not change any formatting and let row 1 remain blank). Do not delete anything else\n\nI need assistance with a macro for Sheet1 in Excel. The macro, named delrow2, should delete rows where the cell in column C does not contain the #N/A error value. I've attempted to write these macros, but both are returning errors. Additionally, after receiving advice to use the IsError function or smarter methods like filter or Range.SpecialCells, I created two more macros, delrow3 and delrow4, which also failed to work correctly. At one point, I tried replacing .Value with .Text in the If codeline as suggested, which seemed to resolve the issue. However, I'm unsure if it is the most efficient solution. I have limited knowledge of macro coding, and my attempts are attached in a file for review.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Sheet1'!A2:N73",
+    "answer_sheet": "Sheet1",
+    "spreadsheet_path": "spreadsheet/165-23"
+  },
+  {
+    "id": "40892",
+    "instruction": "I need a formula to extract the color mentioned in each cell of column 1 and display that same color in column 2. For example, if a cell in column 1 says 'Dress with red details,' I want the corresponding cell in column 2 to show 'Red'. I have uploaded the file for reference. If no answer is found, output an empty string. Only add the colors mentioned in the list located in Column D.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "B2:B17",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/40892"
+  },
+  {
+    "id": "48745",
+    "instruction": "How can I look up multiple product codes that are located within the same cell, separated by semicolons, in an Excel table where these codes span columns 'C' and the lookup table covers columns 'G' and 'H'? Specifically, I need to identify which group each product code belongs to, with 'Group 1', 'Group 2', or 'BOTH' as potential outcomes for each cell if it contains multiple product codes that map to different groups. Additionally, if a cell contains only one product code, the semicolon is still present. Example scenarios include a single product code look-up resulting in 'Group 1', multiple product codes from the same group resulting in the respective group name, and multiple product codes from different groups resulting in 'BOTH'.I have a table where column 'c' can contain multiple values separated with a semicolon.\nI want to lookup each separated value in that cell against the lookup table in columns G and H.\nRow 5 would be PRD1 lookups and finds it is in Group 1\nRow 6 would be PRD2;PRD1 lookups and finds they are in Group 1\nRow 7 would be PRD4 lookups and finds it is in Group 2\nRow 8 would be PRD5;PRD6 lookups and finds they are in Group 2\nRow 9 would be PRD1;PRD4;PRD6 lookups and finds they are in Group 1 and Group 2 and would return Group 1, Group 2\nRow 10 would be PRD1;PRD6 lookups and finds they are in Group 1 and Group 2 and would return Group 1, Group 2\nThe semicolon is present in the same cell.\nIf multiple Groups in single cell, please range the index in asending order.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "D5:D10",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/48745"
+  },
+  {
+    "id": "32612",
+    "instruction": "How can I create a workday column in an Excel file that identifies each date as the day of the week (e.g., Mon, Tue, Wed, etc.)? Additionally, when the date is a holiday, you do not need to fill in the day of the week, instead you need to marks the date as a public holiday, specifying if it's a working public holiday (PH(working)) or a non-working public holiday (PH(non-working)), using a provided list of public holidays.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "E2:E75",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/32612"
+  },
+  {
+    "id": "325-44",
+    "instruction": "I am working with data at a wtype_id, name, and status level, and I need to split the filter data from a column into specific columns of data. I've attached the input data tab and the output data tab for reference. Leave the cell which does not have any data defined blank and leading zeros can be omitted. Retain the 'Input' data tab and update the 'Output' data tab with the result.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Output'!A1:G10",
+    "answer_sheet": "Output",
+    "spreadsheet_path": "spreadsheet/325-44"
+  },
+  {
+    "id": "262-17",
+    "instruction": "How can I create ranges for header values 'Task' and 'Responsibility' without hard coding the range definitions, and then apply a multiple column sort using VBA in Excel? The macro should identify the positions of these headers dynamically and perform the sorting based on the data provided in the first worksheet, with the expected outcome detailed in the second worksheet attached to the thread. The first level sorts the \"Tasks\" column from small to large, and the second level sorts the \"Responsibilities\" column from small to large",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "Sheet1'!A1:F14",
+    "answer_sheet": "'Sheet1','Sheet2'",
+    "spreadsheet_path": "spreadsheet/262-17"
+  },
+  {
+    "id": "141-20",
+    "instruction": "How can I create a macro that finds and deletes rows in two Excel sheets named 'PL Recon Items' and 'Statement Recon Items', where the invoice number in column C of 'PL Recon Items' and the value in column D match the reference number in column F and value in column I of 'Statement Recon Items'? The matching rows, which I have highlighted in yellow, should be deleted from both sheets. Could someone provide the code to accomplish this?",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'PL Recon Items!'A1:D2,'Statement Recon Items!'A1:J3",
+    "answer_sheet": "PL Recon Items,Statement Recon Items",
+    "spreadsheet_path": "spreadsheet/141-20"
+  },
+  {
+    "id": "52216",
+    "instruction": "I'm having some trouble with getting my INDEX-MATCH formula to return values from subsequent rows beneath the first row (the first row returns the correct values, as desired).\nI'm not sure if a third MATCH argument is needed in the formula, but, if it is, I'm struggling with determining the correct lookup_value & lookup_array syntax.\nI've attached a workbook with some mock data on there to assist - on the 'INPUTS' tab, you'll see the dollar amounts in C15:G15 are displaying correctly which is being pulled from the 'Sheet2\" tab.\nHow can I adjust my INDEX-MATCH formula in the 'INPUTS' tab to retrieve values from rows below the first row, which currently returns the correct data, specifically for a dataset in which the output is contingent on a dropdown selection that alternates between 'Metro' and 'Regional' and affects the displayed dollar amounts?\nSo, I just need some help with getting this formula to display the correct amounts for the rest of the expenses underneath Advertising & Marketing (C15).\nI figure that if just the electricity line can be solved, then I can adopt it for the remainder (hence the lack of numbers for most of the other expenses).\nWrite a formula that will work when copied across columns C through G, and apply it to the first 5 years of Electricity expenses. No need to apply the new formula to the expense rows below Electricity.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "'INPUTS'!C15:G16",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/52216"
+  },
+  {
+    "id": "22-47",
+    "instruction": "I need to sort data in column B based on a helper column (J) so that the first entries written in column J are shown first in the output range F:H. Names listed in column J, include all matching rows and keep their original order from the source and do not sort within the group. Names not listed in column J should be arranged as they are in the original data (same order). The sort should skip empty cells, headers, and duplicate items, where duplicates are defined by identical entries in both column B and C. If the helper column J is empty, only then sort alphabetically A–Z and still skip empty cells, headers, and duplicate items. Additionally, I need this sorting process to handle new ranges that contain headers and some names in range A:C, as well as changes in names listed in column J. The final answer should be output in columns G and H, and sort only column H sorted lowest to highest.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "F2:H10",
+    "answer_sheet": "sheet1",
+    "spreadsheet_path": "spreadsheet/22-47"
+  },
+  {
+    "id": "55421",
+    "instruction": "How can I create a formula in Excel that will check the numbers in Column A and return specific text in Column F based on the following conditions: when a number in Column A is accompanied exclusively by the status 'SCH' in Column D, the text 'FUTURE' should be returned in Column F; if it appears with both statuses 'NO SHOW' and 'SCH', then 'NS/SCHED' should be shown in Column F; if the number comes with the 'NO SHOW' status and a date is present in Column E, 'NO ACTION NEEDED' should be the output; and finally, if there is a 'NO SHOW' status with an empty date field in Column E, 'CALL PT' should appear in Column F?",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "F2:F20",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/55421"
+  },
+  {
+    "id": "56427",
+    "instruction": "How can I transpose the values in column G where column B has the value 1 and pull sequential values from consecutive rows in column G, stopping after the number of runners specified in column C? The formula should preserve blanks as blanks (not zeros). An example dataset has been provided where the transposition was done partially, but I'm seeking a formulaic solution that will provide the full result. Once complete, shade the range H2:S28 in #E2EFD, and remove decimals for any whole values that range. Then center align all cells to the right of column G.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "H2:S28",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/56427"
+  },
+  {
+    "id": "36097",
+    "instruction": "I need a formula to calculate tax recoupment and scrapping allowance in column H: if the asset sold at a loss, recoup ITV adjusted by the loss; if profit is less than original cost, recoup the full profit; otherwise recoup the cost basis reduced by ITV.  Preserve the formatting of the cells in column I.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "H3:H6",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/36097"
+  },
+  {
+    "id": "32902",
+    "instruction": "I need assistance with calculating bonuses in a spreadsheet based on tiered income levels. Specifically, Tier 1 should add $0.15 to the bonus for every dollar earned over $60,000 and up to $90,000. Tier 2 should add $0.25 for every dollar earned over $90,000 and up to $120,000. Lastly, Tier 3 should add $0.35 for every dollar of income over $120,000. Could you provide insight into how to set this up?",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "C6:E9",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/32902"
+  },
+  {
+    "id": "32023",
+    "instruction": "I need a formula to display the current department code for an employee based on the date in the file. Employees are assigned to departments annually, with dates for these assignments under the corresponding department code columns (starting with C74 through C78). The department codes start in column O on the spreadsheet. If an employee is due to change departments, the formula should reflect this change automatically when the specified date is reached. For example, using the formula, I expect that as of today John Smith 11 Dept. will be in C77, but this should change to C78 on 1/6/24; John Smith 14 Dept. should be in C76 today and switch to C77 on 5/24/24; and John Smith 16 Dept. should be in C76 today, changing to C77 on 9/16/24. Columns with department codes but no dates can be omitted if it simplifies the formula. The initial list of formulas would be placed starting in B2. I've attached my sample list for reference.If it's needed, the columns that have the department codes and no dates can probably be eliminated if it makes things easier.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "B2:B17",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/32023"
+  },
+  {
+    "id": "1818",
+    "instruction": "I have a spreadsheet tracking students' yearly performance and need a formula to identify the lowest performing students and compile this information on a Summary sheet. I am using Excel 2013, which doesn't have the FILTER function, so I require an alternative method to accomplish this.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "'Summary'!B3:C68",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/1818"
+  },
+  {
+    "id": "170-13",
+    "instruction": "How can I check if a header from Sheet2 exists in the Entry column of Sheet1, and if it does, insert the same number of rows as there are in Sheet2 for that header? After insertion, I want to append the data from the matching row in Sheet1 and copy over the associated data from Sheet2 into Sheet3 under a column named 'Output'. If a header from Sheet2 does not have a corresponding entry in Sheet1, it should be ignored. An example is provided where 'Sheet2 Header - U4_ComponentPropertyForm' has various associated data that needs to be matched with a similarly titled header in Sheet1, then the process of row insertion and data appending should be repeated for each Sheet1 entry into Sheet3 till the last row of Sheet1.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Sheet1!'A1:A50,'Sheet2!'A1:E20,'Sheet3!'A1:A50'",
+    "answer_sheet": "Sheet1,Sheet2,Sheet3",
+    "spreadsheet_path": "spreadsheet/170-13"
+  },
+  {
+    "id": "66-24",
+    "instruction": "Extract all rows from the 'Imported Data' sheet where the date in column E is more than 30 days older than the maximum date in column E, and copy them to the 'Items Older than 30 days' sheet. Include the header row and maintain the date formatting then after that delete column Z in sheet 2.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Items Older than 30 days'!A1:I2",
+    "answer_sheet": "Items Older than 30 days",
+    "spreadsheet_path": "spreadsheet/66-24"
+  },
+  {
+    "id": "58949",
+    "instruction": "I need to reorganize data exported from our database where multiple rows correspond to single clients with various details about them. The goal is to have each unique client ID appear only once in a new tab, aligning respective data horizontally across multiple columns. A single client's data could be across one column or expand to 200 columns based on the number of details available. I am currently using VBA to do this, but it only outputs as many columns as there are details per client. I want to modify it or create a formula that will use a pre-defined list of headers and fill in 'N/A' where data is missing. Below is my VBA code, but I need advice on what changes to make or how to set up an effective formula to achieve the desired layout in \"Desired Result\" sheet, which is illustrated in the attached 'Problem Example.xlsx' file.\nThe formula data output result may be an empty string.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "'Desired Result'!B2:I5",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/58949"
+  },
+  {
+    "id": "42354",
+    "instruction": "I need a formula for Excel that evaluates cells in a row across columns A, B, and C, and returns the result in column D. The formula should prioritize a result from column A, but if column A contains #N/A, it should then consider the result from column B. If B also has #N/A, it should look to column C. Only when all three columns A, B, and C contain #N/A, column D should be left blank. The evaluation should be done for each row individually, taking the first non-#N/A value from left to right. I'm using Microsoft Office Professional Plus 2016, and I've attached the relevant file.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "D2:D8",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/42354"
+  },
+  {
+    "id": "194-19",
+    "instruction": "I am looking for a macro that can search through data on sheet two and generate results in only two columns, H and I, on sheet one. For column H, the macro should match the name in sheet two's column D, then look for the corresponding race number (#1, #2, etc.) in column H, and finally fill in the results for that race number from column I on sheet two into sheet one. This should be done for each individual race number. For column I on sheet one, the results should derive from columns J, K, L, and M on sheet two. When any data is missing from these four columns, it will always be from the farthest right column moving leftwards. The macro needs to match the meet name and race number, so for instance, if in sheet two for Port Macquarie, race #1, column J contains the number 1, then this result should reflect in cell I8 on sheet one, and so on for each number in columns K, L, and M, assigning results to their corresponding cells on sheet one. This process should continue for each race number and each meet name until the end of the sheet. I've completed results for the first meet and have uploaded a sample sheet for reference. Moreover, there is more data to the right of column J which I hadn't included in the original sample and forgot to mention, and I need the results to go directly into columns H and I without using offsets.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Sheet1'!H1:I370",
+    "answer_sheet": "Sheet1",
+    "spreadsheet_path": "spreadsheet/194-19"
+  },
+  {
+    "id": "31915",
+    "instruction": "create a formula in Excel that allows me to sum the prices in column B corresponding to each unique serial number in column A, with the sum appearing only once on the first row instance of each serial number",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "'Sheet2'!C2:C11",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/31915"
+  },
+  {
+    "id": "58499",
+    "instruction": "How can I create a formula in Excel to list all the branches in column A that do not have a corresponding tick mark in column I? My attempts with an advanced filter have been unsuccessful, and I can't seem to extract the unticked branches correctly.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "A13:A14",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/58499"
+  },
+  {
+    "id": "45372",
+    "instruction": "Calculate a forecast total value in Excel column E based on the time. For instance, before 09:45, the value should come from column B, and after 09:45, it should switch to the value in column C.  Finish by applying fill hex color #FFC000 to E2:E15 and ensuring all other formatting remains unchanged from the original file. If it's 0, just leave blank",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "E2:E15",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/45372"
+  },
+  {
+    "id": "11842",
+    "instruction": "Use the COUNTIFS formula, or possibly another formula, to calculate the full-year attendance for each individual from January to December in an Excel Staff Attendance Sheet, by setting the criteria to a specific person's name from a dropdown list in cell 'O3'in the 'Total' sheet. Each monthly sheet has two rows for each person that represent the first and second half of their workday. Initially, I considered using COUNTIFS with the criteria based on the person's name in 'O3' and the months from 'M5' to 'M12'. After receiving a response, I realized I had overlooked that each person has two rows for attendance tracking—one for the first half and one for the second half of the workday—which should affect the calculation of working days and absences.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "'Total'!O5:Z12",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/11842"
+  },
+  {
+    "id": "57558",
+    "instruction": "I need to create a formula that retrieves a commission rate based on multiple criteria which include a salesperson, type of sale, and a date that falls within a specified date range. While I can use the INDEX/MATCH function successfully for exact matches on the salesperson and type of sale, I'm struggling with incorporating the date range check into the formula. Specifically, I need to match a date against a range of start and end dates on another tab to confirm it falls within the range and then return the corresponding rate. How can I modify my formula to work with this date range criterion? Returning a \"1\" in the index if the date falls within those bounds. Once I have this last part figured out, the formula should work properly.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "'Deposits'!A2:A3",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/57558"
+  },
+  {
+    "id": "472-15",
+    "instruction": "I need a VB (Visual Basic) Code that can perform the following actions: If cell A1 contains the text '4Ozark', then set cell B2 to 1. If A1 contains '3Tall', then set B2 to 2. If A1 contains '1Jasper', set B2 to 3. If A1 contains '2GWood', set B2 to 4. If A1 contains '5Dawson', set B2 to 5. If A1 contains '8CPark', set B2 to 6. Also, there was a solution provided involving a MATCH formula and a VBA code snippet, but this solution seems to malfunction when I tried it. I've attached the file for reference. Please fill in the answer in cell B2.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "B2",
+    "answer_sheet": "Sheet1",
+    "spreadsheet_path": "spreadsheet/472-15"
+  },
+  {
+    "id": "55060",
+    "instruction": "How do I create a formula in Microsoft Excel that will make cell J23 exactly replicate the value selected in cell I12, but ensure that if cell I12 is blank, cell J23 will also be blank? Currently, I face an issue where either J23 is left blank or displays 'False' when I12 has a value, or it shows the correct value when I12 is not blank but defaults to display a date like 01/01/1900 when I12 is blank.\n My current formula is:  IF(I12=\"\",\"\")",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "J23:N23",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/55060"
+  },
+  {
+    "id": "31011",
+    "instruction": "How can I create a formula in cell R6 that totals the values within a specified table range where the dates fall between P6 and Q6 in column A, and the times fall between R3 and R4 in row 1?",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "R6",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/31011"
+  },
+  {
+    "id": "408-39",
+    "instruction": "I need to shift the entire column labeled '0-15' to Column B in Excel by inserting it as a new column, but the location of this '0-15' column changes daily due to updated ageing data. I attempted to use VBA commands to cut the 'I' column and insert it into 'B', but that failed because the '0-15' column's position is not fixed. Furthermore, when I used the Find function to locate the '0-15' column, it resulted in an error. How can I accomplish this task correctly? When this is complete the Column B should have the values 2 & 1 in it, so column L has the correct Grand Total. Column B should have the same formatting.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Sheet1'!B6:B10",
+    "answer_sheet": "Sheet1",
+    "spreadsheet_path": "spreadsheet/408-39"
+  },
+  {
+    "id": "54085",
+    "instruction": "How can I create a formula in Excel that populates column C with all the items from column B, with the exception of excluding a specific item listed in column A? Answers should be in C2:C4 in the order they appear in column B.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "C2:C5",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/54085"
+  },
+  {
+    "id": "39903",
+    "instruction": "How can I count individual bin locations that do not start with 'X' or 'Z' in a single cell field, where each location is a unique string followed by a colon and the quantity, and exclude any pallet location (those that do start with 'X' or 'Z')? For example, A-01-A-02-C-04.D: 5 indicates one position, and Z-07-C-05-A-02:9 indicates the position to be excluded. Please include all borders for cells C:2-6, with Courier new font 9pt.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "C2:C6",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/39903"
+  },
+  {
+    "id": "48983",
+    "instruction": "I'm struggling to transfer data from one table to another using Excel, which both have data that starts in row 6. I attempted to use the INDEX/MATCH method but it didn't work for me. Specifically, I have one table with categories like HDD, SPD, FFI, ADW, HDW, LAD, TWC, and brands such as Persil, Bref, Cif, Clin, Coccolino, Domestos, Finish, Jar, Lenor, Pur, Silan, TS, Dylon, and Bloo, with various numerical values beneath each brand and category. How can I correctly apply the INDEX/MATCH method to copy data across and down to the applicable rows and columns in L:S?",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "M6:S11",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/48983"
+  },
+  {
+    "id": "108-24",
+    "instruction": "How can I create a macro to extract rows from sheet 'BZTB', where descriptions in column B start with 'COS Pass，COS Comm，COS W/S' and include the word 'Used'?   The relevant data from columns A to D should be pasted into sheet 'Tema UV COS' in columns A to D, starting from row 1. Exclude '398726' from your results.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Tema UV COS'!A1:D22",
+    "answer_sheet": "Tema UV COS",
+    "spreadsheet_path": "spreadsheet/108-24"
+  },
+  {
+    "id": "58484",
+    "instruction": "Recreate Sheet1 exactly as it is. Make sure the headings are properly bordered and bolded. Ensure the 'Wrap Text' feature is turned on for the text in row 4. There shouldn't be any values or bordering on column G. How can I count the number of times the operator (column D), whose transfer number is 5551234, transfers a phone call to other staff members (Column E), and display the total number of transfers next to the last transfer in a list of phone calls? Multiple transfers to various staff members from the operator are possible, yet when I attempted to use a simple array formula sourced from forums, it resulted in all lines being filled, which is not the outcome I was looking for.\n\nCreate a new formula and insert it on the cells in column H.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "H5:H26",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/58484"
+  },
+  {
+    "id": "118-50",
+    "instruction": "Sort the names in column A in alphabetical order. I need a macro to find words in an Excel file with a specified pattern where the last three letters of a word, such as 'PEA' in 'EARTHPEA', are the same. Additionally, for a match, the fifth letter should become the first letter, as in transforming 'EARTHPEA' to 'HEARTPEA'. The Excel file contains a list of words within 5000 rows, and the macro should be able to search through 55,555 rows to present the results. The results should be pasted in pairs at columns C and D. The original words should be in column D and the transformations should be in column C. Group results based on their endings and sort them in the following order: ING, ERS, ATE, EST, ONE, IER, ILY. Do not add any extra headings or formatting to Sheet1.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Sheet1'!C2:D5000",
+    "answer_sheet": "Sheet1",
+    "spreadsheet_path": "spreadsheet/118-50"
+  },
+  {
+    "id": "10452",
+    "instruction": "I need a method to perform a vertical lookup in Excel that only returns values which begin with 'PK', eliminating the need for the manual steps of copying data to a result column, applying a filter to remove entries that do not begin with 'PK', and deleting the unfiltered rows to leave only the required data.\nWith reference to uploaded file, I need to lookup value vertically with condition and need to skip all value that does not fulfill the applied condition. With any solution, if available, I will not be doing following steps anymore.. \n1. Copy data to result column\n2. Filter data (Does not begin with \"PK\")\n3. Delete rows on screen / Filtered\n4. Remaining data is the result required. B4 does not start with \"PK\" so skip it, move to B5 again check whether it starts with \"PK\" i.e. NO, move to B6 check the condition and bring value if its true or move so on. E4 needs to lookup Column B for all materials starting with \"PK\" while need to skip all others.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "E4:E12",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/10452"
+  },
+  {
+    "id": "39931",
+    "instruction": "I need to return a value from a third column by looking up and matching data contained within two other specific columns. I have attempted to use VLOOKUP and MATCH functions without success. The attached example, Sample.xlsx, demonstrates what I'm trying to achieve.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "C4:F6",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/39931"
+  },
+  {
+    "id": "3413",
+    "instruction": "How can I create a formula in G3:G6 Excel that will: sum values when the Department in column A matches the department in the same row in column E, and when RU in column B matches RU in column F, and if that combination doesn't exist then sum all the values for the department regardless of RU? I've tried using a combination of 'PI&Melbourne' and excluding text with '<>*Med', but neither approach seems to work. I believe it could be either a = PI & Melbourne or \"<>*Med\"",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "G3:G6",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/3413"
+  },
+  {
+    "id": "247-24",
+    "instruction": "I require a VBA code to manage a dataset in an Excel sheet. Specifically, I need the code to dynamically identify and carry out the following tasks in the Main sheet: 1) Delete rows where the Company name in Column A is 'Motorcycle'; 2) Delete rows where the Company name in Column A is 'Ahmed Sons' and the Location in column B is Canada; 3) Change the 'Bill Rate of Resource' in Column G to 180 for rows where the Company is 'National TV' and the Location is India; 4) Insert two new rows immediately following each row where the Company name in Column A is 'Ahmed Sons'; 5) Perform a VLOOKUP or similar operation to populate Column M with the 'working Weeks' data from a second sheet named Lookup, matching on 'Employee Ids' in Column C from the Main sheet. The accompanying Excel file provides the data structure that the code needs to handle. Make sure there is no output remaining in the deleted rows after the VLOOKUP is performed. Alternatively, carry out this task without VBA.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Main!'A2:M70",
+    "answer_sheet": "Main,Lookup",
+    "spreadsheet_path": "spreadsheet/247-24"
+  },
+  {
+    "id": "56786",
+    "instruction": "How can I create a rolling average in Excel with a dynamic range based on the previous 365 days for a data set that does not include an entry for each day, ensuring that the range expands and shrinks as appropriate, while also being able to continuously add new data preferably in a Table format so that the calculations automatically extend as new data is inputted? The desired roll is one year. The problem is - I don't have an entry for each day of the year. A partial data set is in the attached file (I filled in a couple of examples of how I would calculate the average, but as the range changes every time, I didn't do very many.). I try.\nMy current formula is:\nAVERAGE(B24:B69)",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "C4:C200",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/56786"
+  },
+  {
+    "id": "55965",
+    "instruction": "How can I display the last 10 results from a data sheet on Sheet1 from columns G to P, based on the comparison between the ID in column E on Sheet1 and the ID in column K on the data sheet? I've provided the expected outcome in those columns, and it's manually entered as an example of the desired result.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "'Foglio1'!G2:G18",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/55965"
+  },
+  {
+    "id": "379-36",
+    "instruction": "I need a VB Code or other viable solution that will look for a specific text\"Georgia Its Tax\" in column E. If this text is found and the corresponding value in column F is a whole number (does not have pennies), then the code should change the text in column E to 'Georgia WH Tax'. If the value in column F does include pennies, then the text in column E should be changed to 'Georgia Sales Tax'.Update the column E as per new changes. Column H should be empty without background colour.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Sheet1'!E2:E17",
+    "answer_sheet": "Sheet1",
+    "spreadsheet_path": "spreadsheet/379-36"
+  },
+  {
+    "id": "58109",
+    "instruction": "Adjust the formula in I6 to sum the values of the previous four workdays, excluding weekends, since my current formula doesn’t correctly handle non-working days? My dataset contains no entries on weekends, so simply subtracting four calendar days gives an inaccurate result. I want the formula to dynamically include the last four weekday dates up to the date in cell I4 (assuming today is a weekday). My current formula is: SUMIFS(B:B,A:A,\">\"&I4-4)",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "I6",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/58109"
+  },
+  {
+    "id": "433-47",
+    "instruction": "How can I add to or subtract from cells across five unit columns (from unit 1 to unit 5 for addition, and from unit 5 to unit 1 for subtraction) in order to balance positive or negative residuals in another column, ensuring that the operation adheres to specified minimum and maximum quantity constraints for each unit column, and without changing unit column cells that are zero? Be careful to keep the original location of the data unchanged.\nAnd also change Column I values to 0 at the end.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "A1:I21",
+    "answer_sheet": "Sheet1",
+    "spreadsheet_path": "spreadsheet/433-47"
+  },
+  {
+    "id": "192-22",
+    "instruction": "I need a VBA code on Sheet1 that scans every populated cell in column D and checks whether the text contains any of the following keywords (case-insensitive, partial match allowed): ‘Core Activation’, ‘Core Design’, ‘Mobile Terminology’, ‘Mobile Design’, ‘Mobile Integration’, ‘Testing Layer’, ‘Testing Offshore’, ‘Carrier’, and ‘Barrier’. If a match is found, output the text “Billing PO” in the corresponding row of column F; otherwise, leave column F blank. Entries in column D may include numeric or text prefixes/suffixes (for example “123-Core Design”), which must still count as valid matches. The process should handle all rows dynamically without a fixed range, preserve existing data and formatting in all other columns. If you have to, you can solve it without VBA.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Sheet1'!F2:F71",
+    "answer_sheet": "Sheet1",
+    "spreadsheet_path": "spreadsheet/192-22"
+  },
+  {
+    "id": "49333",
+    "instruction": "I'm encountering an issue where my VLOOKUP formula returns #N/A, even though I've attempted to troubleshoot common problems. The formula I'm using is '=VLOOKUP(F2,Sheet3!$A$2:$D$300,2,FALSE)'. I've already used the TRIM function to remove spaces before the names and have eliminated any apostrophes and periods from one of the lists to ensure that the names match correctly. I'm unsure where I'm going wrong with this. Can someone assist me with resolving this VLOOKUP error? Maybe the way to do it is Trim the lookup table range instead of the values, because I want to avoid trimming the cells in sheet3. Once the formula is fixed, change the formatting of cells G2:I7 to text, then left align.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "Sheet1'!G2:I7",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/49333"
+  },
+  {
+    "id": "493-18",
+    "instruction": "How do I match the corresponding data in columns A and F, and then delete the data that does not appear in column F in the range of columns A, B, and C? Clear ONLY the data in columns A, B, and C for rows that don't match column F, without touching column F or deleting any rows. Removed any blank rows from columns A-C and shift the remaining car data upwards to fill empty spaces. Retain the autofilters in columns A, B, and C.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "A1:F7",
+    "answer_sheet": "Sheet1",
+    "spreadsheet_path": "spreadsheet/493-18"
+  },
+  {
+    "id": "54638",
+    "instruction": "Recreate Sheet1 exactly as it is with Calibri font. Recreate all formulas in column A of Sheet1 exactly as they are. Remove gridlines when appropriate. Hide Sheet2. How can I use a non-dynamic array formula to select and list only the unique values from a range of cells, specifically from A2:A150, and have these unique values displayed in an adjacent range, B2:B150, without using a dynamic array formula? A sample Excel file with the desired outcome in part of B2:B150 has been provided for reference.\n\nInsert this new formula into cells B2:B150 and format cells B2:B150 with gridlines and #FFFF00 fill color.  \nColumn A should only have borders up to row 13. There should be formulas all the way down to cell A150.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "'Sheet1'!B2:B150",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/54638"
+  },
+  {
+    "id": "34033",
+    "instruction": "How can I create a formula that retrieves data from a column based on whether a given date falls within two adjacent dates (previous and following) in another column, while also meeting a specific condition in a third column? My intention is better explained within the file.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "K6:K10",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/34033"
+  },
+  {
+    "id": "30930",
+    "instruction": "On Sheet1, how can I calculate the number of values greater than zero in Column A between occurrences of the number 1 in Column B, and display the result in Column C on each row where Column B contains 1? Leave other rows in Column C blank.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "C2:C66",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/30930"
+  },
+  {
+    "id": "585-41",
+    "instruction": "How can I update my script so that it removes all non-numeric characters from cell values, but still preserves numeric values and decimal points? The current script I'm using successfully removes non-numeric characters but also removes decimal points. The script operates on the range 'a1:h1' on 'Sheet1'. Please execute this task.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Sheet1'!A1:H1",
+    "answer_sheet": "Sheet1",
+    "spreadsheet_path": "spreadsheet/585-41"
+  },
+  {
+    "id": "32337",
+    "instruction": "I need a formula in Excel that will automatically update and fill in the balance of values in the 'Expected Result’' column E.  Do this by referencing the respective ‘age (year)’ values in the same rows in column O to reference in the YEAR (age) column to look up and apply the correct ‘CATEGORY’ value. Whenever the report date is altered, the category should adjust accordingly without requiring additional time or multiple steps to update. I have attempted to create such a formula by subtracting the date of birth from the report date and dividing by a year, but I'm looking for a more direct solution. I want to find a formula that directly gets the information \"CATEGORY\". The categories are based on date of birth and report date, so if the report date is changed or changed the category column automatically adjusts the value.  Also, calculate the “Actual Age” of each row in the next column after “age (year)” using the REPORT Date and the ‘DATE OF BIRTH.’  Finally, bold and center-align this last column, top align its column header, match its cell fill colors to the preceding column, make all its numeric values whole numbers, and leave all other cell formatting in the workbook exactly as it started.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "E3:E15",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/32337"
+  },
+  {
+    "id": "55427",
+    "instruction": "I am attempting to consolidate data about schools from multiple spreadsheets using INDEX and MATCH functions. Specifically, I'm using the formula =INDEX('URN lookup'!$D$2:$D$1461,MATCH(L2,'URN lookup'!$K$2:$K$1461,0)) to look up a DFES number which is located in Column B of the attached 'School data.xlsx', by matching values from column L. However, this formula is not yielding the correct results, and I'm unsure why it is failing. Furthermore, I want to merge additional data that includes a Unique Reference Number (URN) for each school, along with another 15 columns of data. I need help figuring out the issue with my current formula to be able to proceed with merging the rest of the data.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "Compiled and located schools da'!B2:B1461",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/55427"
+  },
+  {
+    "id": "263-1",
+    "instruction": "I have a worksheet with a list that contains columns of material types, widths, and heights, and this list can vary in the number of rows and material types. I'm seeking a macro that can calculate and compile the total areas for each material type and display the results in a specific manner, as shown in my attached example. How can I integrate Power Query code with a VBA module, considering the solution might be part of a larger macro? Part of the answer examples have been given in the attachment, please help me complete the answer in the remaining corresponding positions, pay attention to the position correspondence. In addition, please make this sheet dynamic.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "H2:H4",
+    "answer_sheet": "Sheet1",
+    "spreadsheet_path": "spreadsheet/263-1"
+  },
+  {
+    "id": "254-34",
+    "instruction": "I've provided a spreadsheet with a 'before' and 'after' sheet. In the 'before' sheet, some values are colored green, and these specific values sum up to amounts between 994108 and 994112. I manually highlighted these values, but how can I automate this process through VBA code to highlight the cells that, when combined, provide a specific sum? Alternatively, if it's more appropriate, could you solve this using conditional formatting? I'm also curious about how to handle multiple combinations of values that could result in the sums specified. Please delete Sheet3 and make certain the highlighted cells on the \"Before\" Sheet are color: #00FF00. Put the one valid combination numerical value in cell C2.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Before'!C2",
+    "answer_sheet": "Before",
+    "spreadsheet_path": "spreadsheet/254-34"
+  },
+  {
+    "id": "57113",
+    "instruction": "I am working with Twitter data and attempting to create a new Excel column that extracts all hashtags from each tweet. While I can successfully use a formula to pull the first hashtag from a cell, I am struggling to modify it or use another method to extract multiple hashtags from cells that contain more than one. Additionally, I want to output these hashtags in adjacent cells starting from column B, without the # symbol and without any changes to the header row. An example file has been provided. Modify my current formula to achieve this.\n\nMy current formula is: TRIM(LEFT(SUBSTITUTE(MID(A2,FIND(\"#\",A2),LEN(A2)),\" \",REPT(\" \",100)),100))",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "B2:C3",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/57113"
+  },
+  {
+    "id": "57743",
+    "instruction": "In my Excel spreadsheet, I'm struggling to create a formula that will update a price book. I have model numbers listed in column A that I need to match with a list that includes these and additional model numbers in column C. Corresponding prices for the model numbers from column C are listed in column D. I want to use the model numbers in column A to search within column C and return the associated prices from column D. While I'm aware that the Index and Match functions can accomplish this, I've been unable to configure them correctly. Could someone guide me on how to set up this formula correctly?\n\nMy current formula is:  INDEX(D:D,MATCH(A2,C:C,0))\nIf the formula returns an error, leave the cell blank",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "B2:B19",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/57743"
+  },
+  {
+    "id": "43589",
+    "instruction": "Calculate the number of days using Excel where I have a range of dates in a cell formatted as text, such as '2 to 5' to represent 'June 2 to June 5', which should count as 4 days. Is there a way to process these text-based date ranges to get the number of days between them?",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "B2",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/43589"
+  },
+  {
+    "id": "250-20",
+    "instruction": "I need a VBA script that can sum the values in column J of an Excel sheet where the corresponding entries in columns B & C match. Following the summation, I want the script to delete all the rows that contain these duplicate entries in columns B & C, leaving only one row with the sum for each unique pair. I've provided a sample spreadsheet with a 'RNM' sheet that shows the initial data and another sheet that shows the expected result, highlighting the affected items for clarity.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'RNM'!A1:J20",
+    "answer_sheet": "RNM",
+    "spreadsheet_path": "spreadsheet/250-20"
+  },
+  {
+    "id": "48080",
+    "instruction": "How can I create a column in Excel that displays the value of every nth row from another column? I've tried using OFFSET but haven't succeeded. I've included a worksheet with data in column A and part of the desired outcome in column C for reference.",
+    "instruction_type": "Cell-Level Manipulation",
+    "answer_position": "C2:C6",
+    "answer_sheet": "",
+    "spreadsheet_path": "spreadsheet/48080"
+  },
+  {
+    "id": "370-43",
+    "instruction": "I need assistance with writing some VBA code that can insert a row above every line where there is an \"X\" in Column A, specifically within the range of A7:A1000. I've attempted various methods without success. I have also provided a sheet that shows what I am aiming for before and after the VBA is implemented.",
+    "instruction_type": "Sheet-Level Manipulation",
+    "answer_position": "'Before Insert Row'!A1:A70",
+    "answer_sheet": "Before Insert Row",
+    "spreadsheet_path": "spreadsheet/370-43"
+  }
+]

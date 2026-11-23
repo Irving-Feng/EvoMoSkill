@@ -1,0 +1,7 @@
+cff-version: 1.2.0
+message: "If you use EvoMoSkill, please cite this software."
+title: "EvoMoSkill: Evolving a Mixture-of-Skills for LLM Agents"
+authors:
+  - name: "EvoMoSkill authors"
+repository-code: "https://github.com/Irving-Feng/EvoMoSkill"
+license: MIT

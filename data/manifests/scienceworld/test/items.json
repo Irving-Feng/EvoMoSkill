@@ -1,0 +1,1045 @@
+[
+  {
+    "id": "change-the-state-of-matter-of:23",
+    "task": "change-the-state-of-matter-of",
+    "variation": 23,
+    "task_type": "change-the-state-of-matter-of",
+    "split": "test"
+  },
+  {
+    "id": "boil:21",
+    "task": "boil",
+    "variation": 21,
+    "task_type": "boil",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix:26",
+    "task": "chemistry-mix",
+    "variation": 26,
+    "task_type": "chemistry-mix",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix:28",
+    "task": "chemistry-mix",
+    "variation": 28,
+    "task_type": "chemistry-mix",
+    "split": "test"
+  },
+  {
+    "id": "find-living-thing:229",
+    "task": "find-living-thing",
+    "variation": 229,
+    "task_type": "find-living-thing",
+    "split": "test"
+  },
+  {
+    "id": "find-living-thing:227",
+    "task": "find-living-thing",
+    "variation": 227,
+    "task_type": "find-living-thing",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix:27",
+    "task": "chemistry-mix",
+    "variation": 27,
+    "task_type": "chemistry-mix",
+    "split": "test"
+  },
+  {
+    "id": "change-the-state-of-matter-of:22",
+    "task": "change-the-state-of-matter-of",
+    "variation": 22,
+    "task_type": "change-the-state-of-matter-of",
+    "split": "test"
+  },
+  {
+    "id": "change-the-state-of-matter-of:25",
+    "task": "change-the-state-of-matter-of",
+    "variation": 25,
+    "task_type": "change-the-state-of-matter-of",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix-paint-secondary-color:27",
+    "task": "chemistry-mix-paint-secondary-color",
+    "variation": 27,
+    "task_type": "chemistry-mix-paint-secondary-color",
+    "split": "test"
+  },
+  {
+    "id": "find-animal:226",
+    "task": "find-animal",
+    "variation": 226,
+    "task_type": "find-animal",
+    "split": "test"
+  },
+  {
+    "id": "boil:22",
+    "task": "boil",
+    "variation": 22,
+    "task_type": "boil",
+    "split": "test"
+  },
+  {
+    "id": "boil:23",
+    "task": "boil",
+    "variation": 23,
+    "task_type": "boil",
+    "split": "test"
+  },
+  {
+    "id": "find-living-thing:225",
+    "task": "find-living-thing",
+    "variation": 225,
+    "task_type": "find-living-thing",
+    "split": "test"
+  },
+  {
+    "id": "change-the-state-of-matter-of:21",
+    "task": "change-the-state-of-matter-of",
+    "variation": 21,
+    "task_type": "change-the-state-of-matter-of",
+    "split": "test"
+  },
+  {
+    "id": "boil:24",
+    "task": "boil",
+    "variation": 24,
+    "task_type": "boil",
+    "split": "test"
+  },
+  {
+    "id": "boil:25",
+    "task": "boil",
+    "variation": 25,
+    "task_type": "boil",
+    "split": "test"
+  },
+  {
+    "id": "find-living-thing:226",
+    "task": "find-living-thing",
+    "variation": 226,
+    "task_type": "find-living-thing",
+    "split": "test"
+  },
+  {
+    "id": "find-non-living-thing:228",
+    "task": "find-non-living-thing",
+    "variation": 228,
+    "task_type": "find-non-living-thing",
+    "split": "test"
+  },
+  {
+    "id": "find-non-living-thing:229",
+    "task": "find-non-living-thing",
+    "variation": 229,
+    "task_type": "find-non-living-thing",
+    "split": "test"
+  },
+  {
+    "id": "find-non-living-thing:225",
+    "task": "find-non-living-thing",
+    "variation": 225,
+    "task_type": "find-non-living-thing",
+    "split": "test"
+  },
+  {
+    "id": "find-plant:229",
+    "task": "find-plant",
+    "variation": 229,
+    "task_type": "find-plant",
+    "split": "test"
+  },
+  {
+    "id": "find-non-living-thing:227",
+    "task": "find-non-living-thing",
+    "variation": 227,
+    "task_type": "find-non-living-thing",
+    "split": "test"
+  },
+  {
+    "id": "find-plant:227",
+    "task": "find-plant",
+    "variation": 227,
+    "task_type": "find-plant",
+    "split": "test"
+  },
+  {
+    "id": "freeze:23",
+    "task": "freeze",
+    "variation": 23,
+    "task_type": "freeze",
+    "split": "test"
+  },
+  {
+    "id": "find-plant:225",
+    "task": "find-plant",
+    "variation": 225,
+    "task_type": "find-plant",
+    "split": "test"
+  },
+  {
+    "id": "grow-fruit:96",
+    "task": "grow-fruit",
+    "variation": 96,
+    "task_type": "grow-fruit",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix-paint-secondary-color:31",
+    "task": "chemistry-mix-paint-secondary-color",
+    "variation": 31,
+    "task_type": "chemistry-mix-paint-secondary-color",
+    "split": "test"
+  },
+  {
+    "id": "change-the-state-of-matter-of:24",
+    "task": "change-the-state-of-matter-of",
+    "variation": 24,
+    "task_type": "change-the-state-of-matter-of",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix:24",
+    "task": "chemistry-mix",
+    "variation": 24,
+    "task_type": "chemistry-mix",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix-paint-secondary-color:30",
+    "task": "chemistry-mix-paint-secondary-color",
+    "variation": 30,
+    "task_type": "chemistry-mix-paint-secondary-color",
+    "split": "test"
+  },
+  {
+    "id": "grow-fruit:95",
+    "task": "grow-fruit",
+    "variation": 95,
+    "task_type": "grow-fruit",
+    "split": "test"
+  },
+  {
+    "id": "find-animal:228",
+    "task": "find-animal",
+    "variation": 228,
+    "task_type": "find-animal",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix-paint-secondary-color:29",
+    "task": "chemistry-mix-paint-secondary-color",
+    "variation": 29,
+    "task_type": "chemistry-mix-paint-secondary-color",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix-paint-tertiary-color:28",
+    "task": "chemistry-mix-paint-tertiary-color",
+    "variation": 28,
+    "task_type": "chemistry-mix-paint-tertiary-color",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix-paint-tertiary-color:31",
+    "task": "chemistry-mix-paint-tertiary-color",
+    "variation": 31,
+    "task_type": "chemistry-mix-paint-tertiary-color",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix-paint-tertiary-color:27",
+    "task": "chemistry-mix-paint-tertiary-color",
+    "variation": 27,
+    "task_type": "chemistry-mix-paint-tertiary-color",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix-paint-secondary-color:28",
+    "task": "chemistry-mix-paint-secondary-color",
+    "variation": 28,
+    "task_type": "chemistry-mix-paint-secondary-color",
+    "split": "test"
+  },
+  {
+    "id": "find-animal:227",
+    "task": "find-animal",
+    "variation": 227,
+    "task_type": "find-animal",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix:25",
+    "task": "chemistry-mix",
+    "variation": 25,
+    "task_type": "chemistry-mix",
+    "split": "test"
+  },
+  {
+    "id": "grow-fruit:97",
+    "task": "grow-fruit",
+    "variation": 97,
+    "task_type": "grow-fruit",
+    "split": "test"
+  },
+  {
+    "id": "find-plant:226",
+    "task": "find-plant",
+    "variation": 226,
+    "task_type": "find-plant",
+    "split": "test"
+  },
+  {
+    "id": "identify-life-stages-2:8",
+    "task": "identify-life-stages-2",
+    "variation": 8,
+    "task_type": "identify-life-stages-2",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix-paint-tertiary-color:29",
+    "task": "chemistry-mix-paint-tertiary-color",
+    "variation": 29,
+    "task_type": "chemistry-mix-paint-tertiary-color",
+    "split": "test"
+  },
+  {
+    "id": "identify-life-stages-2:9",
+    "task": "identify-life-stages-2",
+    "variation": 9,
+    "task_type": "identify-life-stages-2",
+    "split": "test"
+  },
+  {
+    "id": "find-animal:229",
+    "task": "find-animal",
+    "variation": 229,
+    "task_type": "find-animal",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-friction-named-surfaces:1039",
+    "task": "inclined-plane-friction-named-surfaces",
+    "variation": 1039,
+    "task_type": "inclined-plane-friction-named-surfaces",
+    "split": "test"
+  },
+  {
+    "id": "chemistry-mix-paint-tertiary-color:30",
+    "task": "chemistry-mix-paint-tertiary-color",
+    "variation": 30,
+    "task_type": "chemistry-mix-paint-tertiary-color",
+    "split": "test"
+  },
+  {
+    "id": "identify-life-stages-2:7",
+    "task": "identify-life-stages-2",
+    "variation": 7,
+    "task_type": "identify-life-stages-2",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-determine-angle:126",
+    "task": "inclined-plane-determine-angle",
+    "variation": 126,
+    "task_type": "inclined-plane-determine-angle",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-determine-angle:128",
+    "task": "inclined-plane-determine-angle",
+    "variation": 128,
+    "task_type": "inclined-plane-determine-angle",
+    "split": "test"
+  },
+  {
+    "id": "find-animal:225",
+    "task": "find-animal",
+    "variation": 225,
+    "task_type": "find-animal",
+    "split": "test"
+  },
+  {
+    "id": "find-plant:228",
+    "task": "find-plant",
+    "variation": 228,
+    "task_type": "find-plant",
+    "split": "test"
+  },
+  {
+    "id": "freeze:21",
+    "task": "freeze",
+    "variation": 21,
+    "task_type": "freeze",
+    "split": "test"
+  },
+  {
+    "id": "find-living-thing:228",
+    "task": "find-living-thing",
+    "variation": 228,
+    "task_type": "find-living-thing",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-longest-lived:93",
+    "task": "lifespan-longest-lived",
+    "variation": 93,
+    "task_type": "lifespan-longest-lived",
+    "split": "test"
+  },
+  {
+    "id": "freeze:22",
+    "task": "freeze",
+    "variation": 22,
+    "task_type": "freeze",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-friction-named-surfaces:1041",
+    "task": "inclined-plane-friction-named-surfaces",
+    "variation": 1041,
+    "task_type": "inclined-plane-friction-named-surfaces",
+    "split": "test"
+  },
+  {
+    "id": "identify-life-stages-2:6",
+    "task": "identify-life-stages-2",
+    "variation": 6,
+    "task_type": "identify-life-stages-2",
+    "split": "test"
+  },
+  {
+    "id": "find-non-living-thing:226",
+    "task": "find-non-living-thing",
+    "variation": 226,
+    "task_type": "find-non-living-thing",
+    "split": "test"
+  },
+  {
+    "id": "freeze:24",
+    "task": "freeze",
+    "variation": 24,
+    "task_type": "freeze",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-longest-lived:94",
+    "task": "lifespan-longest-lived",
+    "variation": 94,
+    "task_type": "lifespan-longest-lived",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-longest-lived-then-shortest-lived:93",
+    "task": "lifespan-longest-lived-then-shortest-lived",
+    "variation": 93,
+    "task_type": "lifespan-longest-lived-then-shortest-lived",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-longest-lived-then-shortest-lived:94",
+    "task": "lifespan-longest-lived-then-shortest-lived",
+    "variation": 94,
+    "task_type": "lifespan-longest-lived-then-shortest-lived",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-friction-named-surfaces:1042",
+    "task": "inclined-plane-friction-named-surfaces",
+    "variation": 1042,
+    "task_type": "inclined-plane-friction-named-surfaces",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-longest-lived-then-shortest-lived:97",
+    "task": "lifespan-longest-lived-then-shortest-lived",
+    "variation": 97,
+    "task_type": "lifespan-longest-lived-then-shortest-lived",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-longest-lived:97",
+    "task": "lifespan-longest-lived",
+    "variation": 97,
+    "task_type": "lifespan-longest-lived",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-shortest-lived:94",
+    "task": "lifespan-shortest-lived",
+    "variation": 94,
+    "task_type": "lifespan-shortest-lived",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-longest-lived:95",
+    "task": "lifespan-longest-lived",
+    "variation": 95,
+    "task_type": "lifespan-longest-lived",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-shortest-lived:93",
+    "task": "lifespan-shortest-lived",
+    "variation": 93,
+    "task_type": "lifespan-shortest-lived",
+    "split": "test"
+  },
+  {
+    "id": "identify-life-stages-1:11",
+    "task": "identify-life-stages-1",
+    "variation": 11,
+    "task_type": "identify-life-stages-1",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-shortest-lived:97",
+    "task": "lifespan-shortest-lived",
+    "variation": 97,
+    "task_type": "lifespan-shortest-lived",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-longest-lived-then-shortest-lived:95",
+    "task": "lifespan-longest-lived-then-shortest-lived",
+    "variation": 95,
+    "task_type": "lifespan-longest-lived-then-shortest-lived",
+    "split": "test"
+  },
+  {
+    "id": "freeze:25",
+    "task": "freeze",
+    "variation": 25,
+    "task_type": "freeze",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-longest-lived:96",
+    "task": "lifespan-longest-lived",
+    "variation": 96,
+    "task_type": "lifespan-longest-lived",
+    "split": "test"
+  },
+  {
+    "id": "grow-plant:93",
+    "task": "grow-plant",
+    "variation": 93,
+    "task_type": "grow-plant",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-determine-angle:130",
+    "task": "inclined-plane-determine-angle",
+    "variation": 130,
+    "task_type": "inclined-plane-determine-angle",
+    "split": "test"
+  },
+  {
+    "id": "measure-melting-point-known-substance:327",
+    "task": "measure-melting-point-known-substance",
+    "variation": 327,
+    "task_type": "measure-melting-point-known-substance",
+    "split": "test"
+  },
+  {
+    "id": "grow-fruit:94",
+    "task": "grow-fruit",
+    "variation": 94,
+    "task_type": "grow-fruit",
+    "split": "test"
+  },
+  {
+    "id": "identify-life-stages-1:13",
+    "task": "identify-life-stages-1",
+    "variation": 13,
+    "task_type": "identify-life-stages-1",
+    "split": "test"
+  },
+  {
+    "id": "grow-fruit:93",
+    "task": "grow-fruit",
+    "variation": 93,
+    "task_type": "grow-fruit",
+    "split": "test"
+  },
+  {
+    "id": "measure-melting-point-known-substance:331",
+    "task": "measure-melting-point-known-substance",
+    "variation": 331,
+    "task_type": "measure-melting-point-known-substance",
+    "split": "test"
+  },
+  {
+    "id": "grow-plant:95",
+    "task": "grow-plant",
+    "variation": 95,
+    "task_type": "grow-plant",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-shortest-lived:95",
+    "task": "lifespan-shortest-lived",
+    "variation": 95,
+    "task_type": "lifespan-shortest-lived",
+    "split": "test"
+  },
+  {
+    "id": "measure-melting-point-unknown-substance:226",
+    "task": "measure-melting-point-unknown-substance",
+    "variation": 226,
+    "task_type": "measure-melting-point-unknown-substance",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-shortest-lived:96",
+    "task": "lifespan-shortest-lived",
+    "variation": 96,
+    "task_type": "lifespan-shortest-lived",
+    "split": "test"
+  },
+  {
+    "id": "measure-melting-point-known-substance:328",
+    "task": "measure-melting-point-known-substance",
+    "variation": 328,
+    "task_type": "measure-melting-point-known-substance",
+    "split": "test"
+  },
+  {
+    "id": "identify-life-stages-1:10",
+    "task": "identify-life-stages-1",
+    "variation": 10,
+    "task_type": "identify-life-stages-1",
+    "split": "test"
+  },
+  {
+    "id": "mendelian-genetics-known-plant:93",
+    "task": "mendelian-genetics-known-plant",
+    "variation": 93,
+    "task_type": "mendelian-genetics-known-plant",
+    "split": "test"
+  },
+  {
+    "id": "mendelian-genetics-known-plant:90",
+    "task": "mendelian-genetics-known-plant",
+    "variation": 90,
+    "task_type": "mendelian-genetics-known-plant",
+    "split": "test"
+  },
+  {
+    "id": "mendelian-genetics-known-plant:94",
+    "task": "mendelian-genetics-known-plant",
+    "variation": 94,
+    "task_type": "mendelian-genetics-known-plant",
+    "split": "test"
+  },
+  {
+    "id": "lifespan-longest-lived-then-shortest-lived:96",
+    "task": "lifespan-longest-lived-then-shortest-lived",
+    "variation": 96,
+    "task_type": "lifespan-longest-lived-then-shortest-lived",
+    "split": "test"
+  },
+  {
+    "id": "identify-life-stages-1:9",
+    "task": "identify-life-stages-1",
+    "variation": 9,
+    "task_type": "identify-life-stages-1",
+    "split": "test"
+  },
+  {
+    "id": "grow-plant:97",
+    "task": "grow-plant",
+    "variation": 97,
+    "task_type": "grow-plant",
+    "split": "test"
+  },
+  {
+    "id": "mendelian-genetics-known-plant:91",
+    "task": "mendelian-genetics-known-plant",
+    "variation": 91,
+    "task_type": "mendelian-genetics-known-plant",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-friction-named-surfaces:1040",
+    "task": "inclined-plane-friction-named-surfaces",
+    "variation": 1040,
+    "task_type": "inclined-plane-friction-named-surfaces",
+    "split": "test"
+  },
+  {
+    "id": "measure-melting-point-unknown-substance:225",
+    "task": "measure-melting-point-unknown-substance",
+    "variation": 225,
+    "task_type": "measure-melting-point-unknown-substance",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-friction-named-surfaces:1038",
+    "task": "inclined-plane-friction-named-surfaces",
+    "variation": 1038,
+    "task_type": "inclined-plane-friction-named-surfaces",
+    "split": "test"
+  },
+  {
+    "id": "grow-plant:96",
+    "task": "grow-plant",
+    "variation": 96,
+    "task_type": "grow-plant",
+    "split": "test"
+  },
+  {
+    "id": "identify-life-stages-1:12",
+    "task": "identify-life-stages-1",
+    "variation": 12,
+    "task_type": "identify-life-stages-1",
+    "split": "test"
+  },
+  {
+    "id": "mendelian-genetics-known-plant:92",
+    "task": "mendelian-genetics-known-plant",
+    "variation": 92,
+    "task_type": "mendelian-genetics-known-plant",
+    "split": "test"
+  },
+  {
+    "id": "measure-melting-point-unknown-substance:229",
+    "task": "measure-melting-point-unknown-substance",
+    "variation": 229,
+    "task_type": "measure-melting-point-unknown-substance",
+    "split": "test"
+  },
+  {
+    "id": "mendelian-genetics-unknown-plant:360",
+    "task": "mendelian-genetics-unknown-plant",
+    "variation": 360,
+    "task_type": "mendelian-genetics-unknown-plant",
+    "split": "test"
+  },
+  {
+    "id": "measure-melting-point-unknown-substance:228",
+    "task": "measure-melting-point-unknown-substance",
+    "variation": 228,
+    "task_type": "measure-melting-point-unknown-substance",
+    "split": "test"
+  },
+  {
+    "id": "measure-melting-point-known-substance:329",
+    "task": "measure-melting-point-known-substance",
+    "variation": 329,
+    "task_type": "measure-melting-point-known-substance",
+    "split": "test"
+  },
+  {
+    "id": "power-component:16",
+    "task": "power-component",
+    "variation": 16,
+    "task_type": "power-component",
+    "split": "test"
+  },
+  {
+    "id": "mendelian-genetics-unknown-plant:361",
+    "task": "mendelian-genetics-unknown-plant",
+    "variation": 361,
+    "task_type": "mendelian-genetics-unknown-plant",
+    "split": "test"
+  },
+  {
+    "id": "test-conductivity:677",
+    "task": "test-conductivity",
+    "variation": 677,
+    "task_type": "test-conductivity",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-determine-angle:127",
+    "task": "inclined-plane-determine-angle",
+    "variation": 127,
+    "task_type": "inclined-plane-determine-angle",
+    "split": "test"
+  },
+  {
+    "id": "mendelian-genetics-unknown-plant:362",
+    "task": "mendelian-genetics-unknown-plant",
+    "variation": 362,
+    "task_type": "mendelian-genetics-unknown-plant",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-friction-unnamed-surfaces:123",
+    "task": "inclined-plane-friction-unnamed-surfaces",
+    "variation": 123,
+    "task_type": "inclined-plane-friction-unnamed-surfaces",
+    "split": "test"
+  },
+  {
+    "id": "grow-plant:94",
+    "task": "grow-plant",
+    "variation": 94,
+    "task_type": "grow-plant",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-friction-unnamed-surfaces:120",
+    "task": "inclined-plane-friction-unnamed-surfaces",
+    "variation": 120,
+    "task_type": "inclined-plane-friction-unnamed-surfaces",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-friction-unnamed-surfaces:121",
+    "task": "inclined-plane-friction-unnamed-surfaces",
+    "variation": 121,
+    "task_type": "inclined-plane-friction-unnamed-surfaces",
+    "split": "test"
+  },
+  {
+    "id": "measure-melting-point-unknown-substance:227",
+    "task": "measure-melting-point-unknown-substance",
+    "variation": 227,
+    "task_type": "measure-melting-point-unknown-substance",
+    "split": "test"
+  },
+  {
+    "id": "test-conductivity:676",
+    "task": "test-conductivity",
+    "variation": 676,
+    "task_type": "test-conductivity",
+    "split": "test"
+  },
+  {
+    "id": "use-thermometer:407",
+    "task": "use-thermometer",
+    "variation": 407,
+    "task_type": "use-thermometer",
+    "split": "test"
+  },
+  {
+    "id": "use-thermometer:408",
+    "task": "use-thermometer",
+    "variation": 408,
+    "task_type": "use-thermometer",
+    "split": "test"
+  },
+  {
+    "id": "melt:23",
+    "task": "melt",
+    "variation": 23,
+    "task_type": "melt",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-determine-angle:129",
+    "task": "inclined-plane-determine-angle",
+    "variation": 129,
+    "task_type": "inclined-plane-determine-angle",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-friction-unnamed-surfaces:122",
+    "task": "inclined-plane-friction-unnamed-surfaces",
+    "variation": 122,
+    "task_type": "inclined-plane-friction-unnamed-surfaces",
+    "split": "test"
+  },
+  {
+    "id": "inclined-plane-friction-unnamed-surfaces:124",
+    "task": "inclined-plane-friction-unnamed-surfaces",
+    "variation": 124,
+    "task_type": "inclined-plane-friction-unnamed-surfaces",
+    "split": "test"
+  },
+  {
+    "id": "test-conductivity-of-unknown-substances:453",
+    "task": "test-conductivity-of-unknown-substances",
+    "variation": 453,
+    "task_type": "test-conductivity-of-unknown-substances",
+    "split": "test"
+  },
+  {
+    "id": "melt:21",
+    "task": "melt",
+    "variation": 21,
+    "task_type": "melt",
+    "split": "test"
+  },
+  {
+    "id": "mendelian-genetics-unknown-plant:363",
+    "task": "mendelian-genetics-unknown-plant",
+    "variation": 363,
+    "task_type": "mendelian-genetics-unknown-plant",
+    "split": "test"
+  },
+  {
+    "id": "melt:24",
+    "task": "melt",
+    "variation": 24,
+    "task_type": "melt",
+    "split": "test"
+  },
+  {
+    "id": "melt:22",
+    "task": "melt",
+    "variation": 22,
+    "task_type": "melt",
+    "split": "test"
+  },
+  {
+    "id": "measure-melting-point-known-substance:330",
+    "task": "measure-melting-point-known-substance",
+    "variation": 330,
+    "task_type": "measure-melting-point-known-substance",
+    "split": "test"
+  },
+  {
+    "id": "melt:25",
+    "task": "melt",
+    "variation": 25,
+    "task_type": "melt",
+    "split": "test"
+  },
+  {
+    "id": "mendelian-genetics-unknown-plant:364",
+    "task": "mendelian-genetics-unknown-plant",
+    "variation": 364,
+    "task_type": "mendelian-genetics-unknown-plant",
+    "split": "test"
+  },
+  {
+    "id": "power-component-renewable-vs-nonrenewable-energy:16",
+    "task": "power-component-renewable-vs-nonrenewable-energy",
+    "variation": 16,
+    "task_type": "power-component-renewable-vs-nonrenewable-energy",
+    "split": "test"
+  },
+  {
+    "id": "power-component:17",
+    "task": "power-component",
+    "variation": 17,
+    "task_type": "power-component",
+    "split": "test"
+  },
+  {
+    "id": "power-component:15",
+    "task": "power-component",
+    "variation": 15,
+    "task_type": "power-component",
+    "split": "test"
+  },
+  {
+    "id": "power-component:19",
+    "task": "power-component",
+    "variation": 19,
+    "task_type": "power-component",
+    "split": "test"
+  },
+  {
+    "id": "power-component:18",
+    "task": "power-component",
+    "variation": 18,
+    "task_type": "power-component",
+    "split": "test"
+  },
+  {
+    "id": "power-component-renewable-vs-nonrenewable-energy:17",
+    "task": "power-component-renewable-vs-nonrenewable-energy",
+    "variation": 17,
+    "task_type": "power-component-renewable-vs-nonrenewable-energy",
+    "split": "test"
+  },
+  {
+    "id": "power-component-renewable-vs-nonrenewable-energy:18",
+    "task": "power-component-renewable-vs-nonrenewable-energy",
+    "variation": 18,
+    "task_type": "power-component-renewable-vs-nonrenewable-energy",
+    "split": "test"
+  },
+  {
+    "id": "use-thermometer:405",
+    "task": "use-thermometer",
+    "variation": 405,
+    "task_type": "use-thermometer",
+    "split": "test"
+  },
+  {
+    "id": "test-conductivity:675",
+    "task": "test-conductivity",
+    "variation": 675,
+    "task_type": "test-conductivity",
+    "split": "test"
+  },
+  {
+    "id": "use-thermometer:406",
+    "task": "use-thermometer",
+    "variation": 406,
+    "task_type": "use-thermometer",
+    "split": "test"
+  },
+  {
+    "id": "power-component-renewable-vs-nonrenewable-energy:19",
+    "task": "power-component-renewable-vs-nonrenewable-energy",
+    "variation": 19,
+    "task_type": "power-component-renewable-vs-nonrenewable-energy",
+    "split": "test"
+  },
+  {
+    "id": "power-component-renewable-vs-nonrenewable-energy:15",
+    "task": "power-component-renewable-vs-nonrenewable-energy",
+    "variation": 15,
+    "task_type": "power-component-renewable-vs-nonrenewable-energy",
+    "split": "test"
+  },
+  {
+    "id": "test-conductivity:679",
+    "task": "test-conductivity",
+    "variation": 679,
+    "task_type": "test-conductivity",
+    "split": "test"
+  },
+  {
+    "id": "use-thermometer:409",
+    "task": "use-thermometer",
+    "variation": 409,
+    "task_type": "use-thermometer",
+    "split": "test"
+  },
+  {
+    "id": "test-conductivity-of-unknown-substances:454",
+    "task": "test-conductivity-of-unknown-substances",
+    "variation": 454,
+    "task_type": "test-conductivity-of-unknown-substances",
+    "split": "test"
+  },
+  {
+    "id": "test-conductivity:678",
+    "task": "test-conductivity",
+    "variation": 678,
+    "task_type": "test-conductivity",
+    "split": "test"
+  },
+  {
+    "id": "test-conductivity-of-unknown-substances:450",
+    "task": "test-conductivity-of-unknown-substances",
+    "variation": 450,
+    "task_type": "test-conductivity-of-unknown-substances",
+    "split": "test"
+  },
+  {
+    "id": "test-conductivity-of-unknown-substances:451",
+    "task": "test-conductivity-of-unknown-substances",
+    "variation": 451,
+    "task_type": "test-conductivity-of-unknown-substances",
+    "split": "test"
+  },
+  {
+    "id": "test-conductivity-of-unknown-substances:452",
+    "task": "test-conductivity-of-unknown-substances",
+    "variation": 452,
+    "task_type": "test-conductivity-of-unknown-substances",
+    "split": "test"
+  }
+]

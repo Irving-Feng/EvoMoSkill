@@ -1,0 +1,24 @@
+include README.md LICENSE NOTICE SECURITY.md CONTRIBUTING.md CITATION.cff .gitignore .env.example requirements.txt mkdocs.yml
+include docs/METHOD.md docs/REPRODUCTION.md docs/index.md docs/contributing.md
+include docs/guide/configuration.md docs/guide/data.md docs/guide/installation.md docs/guide/library.md docs/guide/quickstart.md
+include docs/reference/cli.md docs/reference/environment.md docs/figures/evomoskill-overview.png
+include configs/README.md configs/quickstart/searchqa.yaml
+include configs/paper/alfworld.yaml configs/paper/scienceworld.yaml configs/paper/searchqa.yaml configs/paper/spreadsheetbench.yaml
+include data/README.md
+include data/manifests/alfworld/test/items.json data/manifests/alfworld/train/items.json data/manifests/alfworld/val/items.json
+include data/manifests/alfworld_seen/test/items.json data/manifests/alfworld_seen/train/items.json data/manifests/alfworld_seen/val/items.json
+include data/manifests/alfworld_skilldelta_holdout/test/items.json
+include data/manifests/scienceworld/test/items.json data/manifests/scienceworld/train/items.json data/manifests/scienceworld/val/items.json
+include data/manifests/scienceworld_seen/test/items.json data/manifests/scienceworld_seen/train/items.json data/manifests/scienceworld_seen/val/items.json
+include data/manifests/searchqa/split_manifest.json data/manifests/searchqa/test/items.json data/manifests/searchqa/train/items.json data/manifests/searchqa/val/items.json
+include data/manifests/spreadsheetbench/test/items.json data/manifests/spreadsheetbench/train/items.json data/manifests/spreadsheetbench/val/items.json
+include benchmarks/SkillLearnBench/LICENSE benchmarks/SkillLearnBench/README.md benchmarks/SkillLearnBench/split_full.json
+include benchmarks/SkillLearnBench/slb_env.sh benchmarks/SkillLearnBench/*.py benchmarks/SkillLearnBench/baselines/evomoskill/method.toml
+recursive-include benchmarks/SkillLearnBench/agents *.py
+recursive-include benchmarks/SkillLearnBench/baselines *.py
+recursive-include benchmarks/SkillLearnBench/core *.py
+recursive-include benchmarks/SkillLearnBench/evaluation *.py
+include benchmarks/SkillLearnBench/evaluation/trajectory/RUN_GUIDE.md
+include scripts/*.sh examples/build_toy_library.py
+global-exclude __pycache__ *.py[cod] .DS_Store .env
+include tests/conftest.py

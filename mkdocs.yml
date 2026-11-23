@@ -1,0 +1,30 @@
+site_name: EvoMoSkill
+site_description: Evolving a Mixture-of-Skills for LLM Agents
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+markdown_extensions:
+  - admonition
+  - tables
+  - fenced_code
+  - pymdownx.highlight
+  - pymdownx.superfences
+nav:
+  - Home: index.md
+  - Getting Started:
+      - Installation: guide/installation.md
+      - Quick Start: guide/quickstart.md
+      - Data Preparation: guide/data.md
+      - Configuration: guide/configuration.md
+  - Method:
+      - EvoMoSkill and CreAGD: METHOD.md
+      - Skill Library Format: guide/library.md
+  - Workflows:
+      - Reproduce the Pipeline: REPRODUCTION.md
+  - Reference:
+      - Command-Line Interface: reference/cli.md
+      - Environment Variables: reference/environment.md
+  - Contributing: contributing.md

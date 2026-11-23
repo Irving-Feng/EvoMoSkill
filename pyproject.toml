@@ -1,0 +1,141 @@
+[build-system]
+requires = ["setuptools>=77.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evomoskill"
+version = "0.1.0"
+description = "EvoMoSkill: evolving a mixture-of-skills for frozen LLM agents"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "skillopt/LICENSE"]
+requires-python = ">=3.10"
+authors = [{name = "EvoMoSkill authors"}]
+keywords = ["agent", "skill-evolution", "mixture-of-skills", "prompt-optimization", "LLM"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "openai>=1.30.0",
+    "pyyaml>=6.0",
+    "numpy>=1.24.0",
+    "openpyxl>=3.1.0",
+    "azure-identity>=1.15.0",
+    "azure-core>=1.30.0",
+    "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+alfworld = ["alfworld>=0.4.0", "gymnasium>=0.29.0", "omegaconf>=2.3.0"]
+scienceworld = ["scienceworld>=1.1.0", "jdk4py>=17.0.0"]
+searchqa = ["datasets>=2.18.0"]
+spreadsheet = ["formulas>=1.2.0"]
+dev = ["pytest>=8.0.0", "ruff>=0.4.0", "build>=1.2.0"]
+docs = ["mkdocs-material>=9.5.0", "mkdocstrings[python]>=0.24.0"]
+all = [
+    "alfworld>=0.4.0",
+    "gymnasium>=0.29.0",
+    "omegaconf>=2.3.0",
+    "scienceworld>=1.1.0",
+    "jdk4py>=17.0.0",
+    "datasets>=2.18.0",
+    "formulas>=1.2.0",
+]
+
+[project.scripts]
+evomoskill-train = "scripts.train_evomoskill:main"
+evomoskill-eval = "scripts.eval_evomoskill:main"
+evomoskill-inspect = "scripts.inspect_library:main"
+evomoskill-doctor = "scripts.doctor:main"
+evomoskill-materialize-searchqa = "scripts.materialize_searchqa:main"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["evomoskill", "evomoskill.*", "skillopt", "skillopt.*", "scripts"]
+exclude = ["tests", "tests.*"]
+
+[tool.setuptools.package-data]
+evomoskill = [
+    "data/searchqa_family_map.json",
+    "prompts/aggregator.md",
+    "prompts/analyzer_lesson.md",
+    "prompts/audit.md",
+    "prompts/compact.md",
+    "prompts/gate_judge.md",
+    "prompts/lint_prime.md",
+    "prompts/router_route.md",
+    "prompts/router_top1.md",
+    "prompts/slow_update.md",
+    "prompts/teach_rewrite.md",
+    "prompts/teach_rewrite_scienceworld.md",
+    "prompts/teach_rewrite_searchqa.md",
+    "prompts/teach_rewrite_spreadsheetbench.md",
+    "prompts/teacher_group.md",
+]
+skillopt = [
+    "LICENSE",
+    "envs/*/prompts/analyst_error.md",
+    "envs/*/prompts/analyst_success.md",
+    "envs/*/prompts/rollout_system.md",
+    "envs/_template/README.md",
+    "envs/_template/config_template.yaml",
+    "envs/alfworld/prompts/rollout_no_history.md",
+    "envs/alfworld/prompts/rollout_with_history.md",
+    "envs/alfworld/prompts/rollout_with_memory.md",
+    "envs/alfworld/vendor/config_tw.yaml",
+    "envs/spreadsheetbench/prompts/codegen_system.md",
+    "envs/spreadsheetbench/prompts/critical_rules.md",
+    "envs/spreadsheetbench/prompts/react_system.md",
+    "prompts/analyst_error.md",
+    "prompts/analyst_error_full_rewrite.md",
+    "prompts/analyst_error_rewrite.md",
+    "prompts/analyst_success.md",
+    "prompts/analyst_success_full_rewrite.md",
+    "prompts/analyst_success_rewrite.md",
+    "prompts/lr_autonomous.md",
+    "prompts/merge_failure.md",
+    "prompts/merge_failure_full_rewrite.md",
+    "prompts/merge_failure_rewrite.md",
+    "prompts/merge_final.md",
+    "prompts/merge_final_full_rewrite.md",
+    "prompts/merge_final_rewrite.md",
+    "prompts/merge_success.md",
+    "prompts/merge_success_full_rewrite.md",
+    "prompts/merge_success_rewrite.md",
+    "prompts/meta_skill.md",
+    "prompts/ranking.md",
+    "prompts/ranking_rewrite.md",
+    "prompts/rewrite_skill.md",
+    "prompts/slow_update.md",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -m 'not integration and not live'"
+markers = [
+    "integration: requires a benchmark simulator or external dataset",
+    "live: calls a model endpoint and is disabled in the default offline CI suite",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501", "E741"]
+
+[tool.ruff.lint.per-file-ignores]
+"benchmarks/SkillLearnBench/**/*.py" = ["E402"]
+"benchmarks/SkillLearnBench/evaluation/skill/utils/prompts.py" = ["E402", "W291"]
+"tests/*.py" = ["E402"]
+"skillopt/envs/spreadsheetbench/codegen_agent.py" = ["E402"]

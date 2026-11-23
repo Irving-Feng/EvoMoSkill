@@ -1,0 +1,12 @@
+EvoMoSkill
+Copyright (c) 2026 EvoMoSkill authors
+
+This repository contains a vendored snapshot of the SkillOpt runtime and
+benchmark adapters under skillopt/. SkillOpt is Copyright (c) 2026 Microsoft
+Corporation and is distributed under the MIT License; see skillopt/LICENSE.
+The snapshot is included to keep EvoMoSkill's execution and evaluation
+interfaces reproducible. It is not a separate installation requirement.
+
+Benchmark datasets, simulators, model weights, hosted-model credentials, and
+third-party tools are not relicensed by this repository. Users must obtain
+them separately and comply with their respective licenses and terms of use.

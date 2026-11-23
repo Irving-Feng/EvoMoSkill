@@ -1,0 +1,128 @@
+[
+  {
+    "id": "boil:8",
+    "task": "boil",
+    "variation": 8,
+    "task_type": "boil",
+    "split": "val"
+  },
+  {
+    "id": "change-the-state-of-matter-of:2",
+    "task": "change-the-state-of-matter-of",
+    "variation": 2,
+    "task_type": "change-the-state-of-matter-of",
+    "split": "val"
+  },
+  {
+    "id": "chemistry-mix:9",
+    "task": "chemistry-mix",
+    "variation": 9,
+    "task_type": "chemistry-mix",
+    "split": "val"
+  },
+  {
+    "id": "chemistry-mix-paint-secondary-color:14",
+    "task": "chemistry-mix-paint-secondary-color",
+    "variation": 14,
+    "task_type": "chemistry-mix-paint-secondary-color",
+    "split": "val"
+  },
+  {
+    "id": "chemistry-mix-paint-tertiary-color:11",
+    "task": "chemistry-mix-paint-tertiary-color",
+    "variation": 11,
+    "task_type": "chemistry-mix-paint-tertiary-color",
+    "split": "val"
+  },
+  {
+    "id": "find-animal:44",
+    "task": "find-animal",
+    "variation": 44,
+    "task_type": "find-animal",
+    "split": "val"
+  },
+  {
+    "id": "find-living-thing:102",
+    "task": "find-living-thing",
+    "variation": 102,
+    "task_type": "find-living-thing",
+    "split": "val"
+  },
+  {
+    "id": "find-non-living-thing:124",
+    "task": "find-non-living-thing",
+    "variation": 124,
+    "task_type": "find-non-living-thing",
+    "split": "val"
+  },
+  {
+    "id": "find-plant:38",
+    "task": "find-plant",
+    "variation": 38,
+    "task_type": "find-plant",
+    "split": "val"
+  },
+  {
+    "id": "freeze:9",
+    "task": "freeze",
+    "variation": 9,
+    "task_type": "freeze",
+    "split": "val"
+  },
+  {
+    "id": "grow-fruit:28",
+    "task": "grow-fruit",
+    "variation": 28,
+    "task_type": "grow-fruit",
+    "split": "val"
+  },
+  {
+    "id": "grow-plant:49",
+    "task": "grow-plant",
+    "variation": 49,
+    "task_type": "grow-plant",
+    "split": "val"
+  },
+  {
+    "id": "identify-life-stages-1:0",
+    "task": "identify-life-stages-1",
+    "variation": 0,
+    "task_type": "identify-life-stages-1",
+    "split": "val"
+  },
+  {
+    "id": "identify-life-stages-2:2",
+    "task": "identify-life-stages-2",
+    "variation": 2,
+    "task_type": "identify-life-stages-2",
+    "split": "val"
+  },
+  {
+    "id": "inclined-plane-determine-angle:16",
+    "task": "inclined-plane-determine-angle",
+    "variation": 16,
+    "task_type": "inclined-plane-determine-angle",
+    "split": "val"
+  },
+  {
+    "id": "inclined-plane-friction-named-surfaces:347",
+    "task": "inclined-plane-friction-named-surfaces",
+    "variation": 347,
+    "task_type": "inclined-plane-friction-named-surfaces",
+    "split": "val"
+  },
+  {
+    "id": "inclined-plane-friction-unnamed-surfaces:77",
+    "task": "inclined-plane-friction-unnamed-surfaces",
+    "variation": 77,
+    "task_type": "inclined-plane-friction-unnamed-surfaces",
+    "split": "val"
+  },
+  {
+    "id": "lifespan-longest-lived:51",
+    "task": "lifespan-longest-lived",
+    "variation": 51,
+    "task_type": "lifespan-longest-lived",
+    "split": "val"
+  }
+]
