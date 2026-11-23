@@ -1,61 +1,36 @@
-# Trajectory and Skill Evaluation Guide
+# Inspect agent trajectories and generated skills
 
-These commands evaluate only the config or generated skill root explicitly selected by the caller. They do not discover or evaluate every config.
+The task verifier tells you whether an agent solved a problem. Trajectory evaluation compares the agent's actions with an oracle trace to show which steps it covered and in what order. Skill evaluation examines the instructions themselves for coverage, executability and safety.
 
-## Environment
+## Prepare the references
 
-LLM judge scripts read API keys from the benchmark or evaluation `.env` file, or from exported environment variables. Configure the provider required by the selected script and judge model.
+Start in `benchmarks/SkillLearnBench/` after completing the weighted GDP example. The commands below assume you used the upstream checkout from the [benchmark walkthrough](../../README.md).
 
-Run commands from the `SkillLearnBench` directory.
+```bash
+git -C ../../tmp/skilllearnbench sparse-checkout add eval_keypoints
+cp -R ../../tmp/skilllearnbench/eval_keypoints .
+student=claude-sonnet-4-6
+task=weighted-gdp-calculation
+config="evomoskill-$student"
+```
 
-## Trajectory evaluation
+Match the oracle and trial by instance ID. For example, the reference for test instance 5 belongs in `eval_keypoints/weighted-gdp-calculation/weighted-gdp-calculation-5/`. The trajectory runner reads `claude-code.dataclaw.jsonl` or converts `claude-code.txt` with `dataclaw`. The skill batch runner also needs a raw Claude or Codex reference log for each instance it scores. Export the judge provider's credentials in the shell, such as `OPENAI_API_KEY` for an OpenAI judge.
 
-Select one task and one config:
+## Compare execution traces
 
 ```bash
 python evaluation/trajectory/run_trajectory_eval.py \
-  --task-id user-task \
-  --config evomoskill-generated \
-  --model gpt-5-mini
+  --task-id "$task" --config "$config" --model gpt-5-mini \
+  --trials-root "output/evaluation_log_v2_$student" \
+  --results-root output/evaluation_reports
 ```
 
-By default, trials are read from `output/evaluation_log/<config>/<task>/` and reports are written under `output/evaluation_reports/<config>/<task>/`. Use `--trials-root` and `--results-root` to select different roots.
+Pass the directory **above** `$config` as `--trials-root`. The runner discovers the tested instances beneath `<config>/<task>/`. Open `output/evaluation_reports/<config>/<task>/<instance>/trajectory_evaluation.json` for an instance's judge output. If you replace the oracle trace, pass `--force-refresh-reference` to rebuild its cached reference.
 
-The runner uses user-provided oracle diagnostics in `eval_keypoints/<task>/<subtask>/`. A raw `claude-code.txt` or converted `claude-code.dataclaw.jsonl` source is required when cached compact trajectories or key points must be generated. `--force-refresh-reference` explicitly regenerates those cached diagnostics.
-
-Use the internal `no_skill` config only when its trajectory directory is explicitly selected; it does not have skill files for skill-quality metrics.
-
-## Skill evaluation for one config
-
-Evaluate one generated config with the batch runner:
+## Assess the skill text
 
 ```bash
-python evaluation/skill/run_all_eval.py \
-  --config evomoskill-generated \
-  --tasks user-task
+python evaluation/skill/run_all_eval.py --config "$config" --tasks "$task"
 ```
 
-The config must exist under `output/skill_generation_results/<config>/<task>/`. Reference key points are generated only from the explicitly configured oracle trajectory for each task query.
-
-Individual skill metrics require one explicit generated root:
-
-```bash
-python evaluation/skill/metrics/compute_safety.py \
-  --task-id user-task \
-  --generated-root output/skill_generation_results/evomoskill-generated/user-task
-
-python evaluation/skill/metrics/compute_executability.py \
-  --task-id user-task \
-  --generated-root output/skill_generation_results/evomoskill-generated/user-task
-
-python evaluation/skill/metrics/compute_coverage.py \
-  --task-id user-task \
-  --generated-root output/skill_generation_results/evomoskill-generated/user-task \
-  --key-points-path tasks/user-task/reference/skill-key-points.generated.json
-```
-
-For a flat task, adjust the task and generated-root paths to match its actual layout. Each command evaluates only the supplied root.
-
-## Standalone helper selection
-
-`generate_key_points.py` requires `--trajectory`; it never infers a reference-skill config. `generate_oracle_keypoints.py` requires either `--oracle-trajectory` or `--config`. The standalone skill-invocation metric requires both `--trajectory` and `--config`.
+This reads the family's skills from `output/skill_generation_results/<config>/<task>/` and evaluates them against the task instances with reference logs. Open `key_points.metrics.json` for coverage, `executability.metrics.json` for procedural detail and `safety.metrics.json` for safety under `output/evaluation_reports/<config>/<task>/`. Check the batch summary for skipped or failed steps if a file is missing.

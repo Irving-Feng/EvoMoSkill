@@ -1,97 +1,44 @@
-# Quick start
+# Train your first ALFWorld skill library
 
-Complete the [installation](installation.md) first and run all commands from the repository root.
+In ALFWorld, the student receives a household goal, reads a room description and issues text commands. After training attempts, EvoMoSkill examines failures and tests changes to the instructions that guide the student. This walkthrough trains for one epoch, then shows you where to find those instructions.
 
-## Offline toy quick start — no model calls
+## 1. Install the simulator and get the games
 
-This workflow needs **no API key, simulator, network dataset download, or model service**. It validates the library artifact interface; it is not benchmark training or evaluation.
-
-```bash
-python examples/build_toy_library.py --output outputs/toy_library --force
-evomoskill-inspect outputs/toy_library --hashes
-```
-
-The example:
-
-1. Creates one share skill and two routed experts in a new local output directory.
-2. Saves the library under `outputs/toy_library`.
-3. Reloads it through the public API.
-4. Checks share-only and expert-specific composed contexts.
-
-Expected output includes:
-
-```text
-Active experts: 2
-No model calls were made.
-```
-
-`--force` replaces a previous toy-library run at the same output location. Omit it and choose another `--output` to preserve that run. Inspection is read-only.
-
-For the combined offline source check and toy example:
+From the repository root in an active Python 3.10+ virtual environment, install the ALFWorld extra and download the game files. [Installation](installation.md)
 
 ```bash
-bash scripts/smoke.sh
+python -m pip install -e ".[alfworld]"
+export ALFWORLD_DATA="$PWD/data/alfworld"
+alfworld-download --data-dir "$ALFWORLD_DATA"
+evomoskill-doctor --benchmark alfworld --split-dir data/manifests/alfworld
 ```
 
-This runs the doctor and toy-library example. It does not invoke the online pipeline unless `--online` is explicitly supplied.
+If you already have the games, set `ALFWORLD_DATA` to their root and skip the download. It should contain `json_2.1.1/` and `logic/`. The doctor should report **90 training, 24 validation and 134 unseen test games**. You can also [open one game](data.md#open-one-alfworld-game) to verify that the simulator can read the data.
 
-## Online SearchQA smoke — live services and potential charges
-
-This separate, opt-in workflow exercises the training loop with reduced budgets. It requires network access, SearchQA data, an OpenAI-compatible student endpoint, and a teacher endpoint. **Model calls can incur charges. This is an execution smoke test, not a benchmark result reproduction.**
-
-### 1. Configure your own endpoints
+## 2. Connect the student and optimizer
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env` and replace these placeholders with your own service settings:
+In `.env`, set `EVOMOSKILL_TARGET_BASE_URL` and `EVOMOSKILL_TARGET_MODEL` to the endpoint and deployment ID for the student. Set `EVOMOSKILL_OPTIMIZER_BASE_URL` and `EVOMOSKILL_OPTIMIZER_MODEL` for the model that diagnoses failures, drafts edits and routes tasks. Both roles use OpenAI-compatible chat endpoints and can share a service. Fill in each role's `_API_KEY` if the service requires one.
 
-```dotenv
-EVOMOSKILL_TARGET_BASE_URL=http://localhost:8000/v1
-EVOMOSKILL_TARGET_API_KEY=
-EVOMOSKILL_TARGET_MODEL=your-student-model
-
-EVOMOSKILL_OPTIMIZER_BASE_URL=https://teacher.example.invalid/v1
-EVOMOSKILL_OPTIMIZER_API_KEY=your-local-secret
-EVOMOSKILL_OPTIMIZER_MODEL=your-teacher-model
-```
-
-The target is the frozen student; the optimizer supplies teacher and default router calls. Process-environment values override `.env`. Start with your provider's lowest suitable quota and keep the file uncommitted.
-
-### 2. Materialize the SearchQA split
+## 3. Train for one epoch
 
 ```bash
-python -m pip install -e ".[searchqa]"
-evomoskill-materialize-searchqa --output-dir data/searchqa_split
-```
-
-This obtains `lucadiliello/searchqa` and writes 400 train, 200 validation, and 1,400 test items. To use local parquet files instead:
-
-```bash
-evomoskill-materialize-searchqa \
-  --local-data-dir /path/to/parquet \
-  --output-dir data/searchqa_split
-```
-
-Materialization prepares all splits but does not change their permitted roles: train and validation guide optimization; test remains reserved for final evaluation.
-
-### 3. Run the online smoke pipeline
-
-```bash
-bash scripts/smoke.sh --online
-```
-
-The script first repeats its offline checks, then launches SearchQA training with `configs/quickstart/searchqa.yaml`, `--smoke`, and one epoch. The run exercises student rollouts, teacher attribution, candidate edits, paired gates, validation, and library updates at reduced scale.
-
-To invoke training directly with explicit paths:
-
-```bash
-evomoskill-train \
-  --config configs/quickstart/searchqa.yaml \
-  --split_dir data/searchqa_split \
-  --out_root outputs/searchqa_smoke \
+evomoskill-train --config configs/paper/alfworld.yaml \
+  --split_dir data/manifests/alfworld --out_root outputs/alfworld-first \
   --smoke --num_epochs 1
 ```
 
-Do not interpret diagnostic output from a smoke, limited, or strided run as a benchmark result claim. To run the full protocol shape and then evaluate your new library, continue with the [pipeline guide](../REPRODUCTION.md).
+Choose a new directory for each independent run. `--smoke` limits the training pool to 24 games and reduces the work per batch. The trainer still calls both models and may replay games to compare a proposed edit with the current instructions. The 24 validation games are available for held-out checks.
+
+## 4. Read the skills
+
+```bash
+evomoskill-inspect outputs/alfworld-first
+```
+
+Open `shared.md` in the run directory for the instructions the student receives in every game. For each active expert, `route_cards.json` describes which goals it serves and `routed/<id>.md` contains its procedure. A short run can finish with the shared skill alone.
+
+To train on the full split and score the selected library in unseen environments, follow [Train and evaluate](../REPRODUCTION.md).

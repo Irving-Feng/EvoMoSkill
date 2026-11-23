@@ -1,12 +1,47 @@
-# Skill libraries
+# Skill library format and Python API
 
-An EvoMoSkill library is the trainable deployment state: one always-available share skill, zero or more routed experts, natural-language routing scopes, and evidence records. The student model remains frozen. At inference, the student receives the task, share skill, and at most one routed expert when the normal top-1 router is used.
+A training run saves the instructions an agent reads and the routing scopes used to select them. Open `shared.md` to read the common procedure. Look up an expert in `route_cards.json`, then open its corresponding `routed/<id>.md` to read the specialized procedure.
 
-Libraries are portable directories of JSON, JSONL, and Markdown. They can be constructed without model calls, trained from empty initial state, inspected with `evomoskill-inspect`, and evaluated by explicitly passing their directory. This release does not ship pre-trained library directories.
+## Load a library and see the student's instructions
+
+After the ALFWorld quick start, the following snippet shows the shared instructions alone and, if there is an active expert, the text the student receives when the router selects it.
+
+```python
+from evomoskill import SkillLibrary
+
+library = SkillLibrary.load_or_init("outputs/alfworld-first", kmax=7)
+print(library.context_for(None))
+if library.active:
+    expert = library.active[0]
+    print(expert.route_card)
+    print(library.context_for(expert.id))
+```
+
+Use the directory containing `library.json`. For an existing library, the saved capacity takes precedence over the supplied `kmax`. If the directory has no index, `load_or_init()` initializes an empty library. To check that you have pointed to a saved run, use `evomoskill-inspect outputs/alfworld-first`.
+
+## Create a library from Python
+
+Run this example with a new output directory. `next_id()` allocates an expert ID, and `save()` writes both the machine-readable state and the Markdown instructions.
+
+```python
+from evomoskill import RoutedSkill, SharedSkill, SkillLibrary
+
+library = SkillLibrary("outputs/my_library", kmax=4)
+library.shared = SharedSkill(content="Read the passage before answering.")
+expert = RoutedSkill(
+    id=library.next_id(),
+    family="qa_date",
+    content="For a year question, return the year supported by the passage.",
+    route_card="Questions asking when an event happened.",
+    signature_keywords=["year", "date"],
+)
+library.add_routed(expert)
+library.save()
+```
 
 ## Artifact schema
 
-A complete working directory has this shape:
+The run directory holds both readable skills and the state needed to reload them.
 
 ```text
 my_library/
@@ -27,19 +62,19 @@ my_library/
 | Path | Contents |
 |---|---|
 | `library.json` | `kmax`, `m_birth`, `m_gate`, serialized `shared`, `routed`, and `dormant` records, and library `meta` |
-| `shared.md` | Share-skill body |
+| `shared.md` | Instructions shared by all tasks |
 | `routed/<id>.md` | Routed-expert body |
 | `routed/<id>.meta.json` | Full routed-expert record, including evidence, lineage, counters, scope, and status |
-| `route_cards.json` | Compact active-expert routing index: `id`, `route_card`, `signature`, and `support_count` |
+| `route_cards.json` | Active expert IDs, scope descriptions, signature keywords and support counts |
 | `assignments.jsonl` | Accepted training task-to-channel records |
 | `router_cache.json` | Task-description keys mapped to expert IDs, with `none` representing abstention |
 | `precedents.json` | Optional family-keyed, de-identified precedent cards |
 
-The serialized records in `library.json` include skill bodies as well as metadata. `load_or_init()` restores those records from JSON; it does not reconstruct state by rereading every Markdown body. Use the API followed by `save()` rather than editing only one representation. This keeps the central index, Markdown bodies, per-expert metadata, and route cards synchronized.
+`load_or_init()` restores skill text and metadata from `library.json`. To change instructions programmatically, use a library mutation method and call `save()`. It synchronizes the JSON state, Markdown files and routing index.
 
 Library `meta` initially contains `epochs_completed`, `next_id`, and `created`. SearchQA libraries may also carry `qa_output_contract`, which evaluation uses to preserve the prompt contract used during training.
 
-A user library directory may additionally contain a sanitized `config.json`. It is optional for loading and evaluation; `--load_run_config` explicitly restores its supported router/injection subset. No result metadata is required by the core library API.
+Training also writes `config.json`. When evaluating this library, pass `--load_run_config` to restore the supported routing and prompt-injection settings.
 
 ## Data model
 
@@ -47,7 +82,7 @@ The package root exports `RoutedSkill`, `SharedSkill`, and `SkillLibrary` (as we
 
 ### `Evidence`
 
-```python
+```text
 Evidence(
     epoch: int,
     source_task_ids: list[str],
@@ -58,17 +93,15 @@ Evidence(
 )
 ```
 
-Evidence records why a skill revision occurred. Conventional operators include `birth`, `rewrite`, `promote`, `demote`, `merge`, `split`, `retire`, and `init`. `to_dict()` serializes the record; `Evidence.from_dict(d)` restores it.
-
-Keep evidence restricted to the training/validation process. Do not put test answers, credentials, private endpoints, or unrelated personal data into lesson text or notes.
+Evidence records why a skill revision occurred. Conventional operators include `birth`, `rewrite`, `promote`, `demote`, `merge`, `split`, `retire`, and `init`. `to_dict()` serializes the record. `Evidence.from_dict(d)` restores it.
 
 ### `SharedSkill`
 
-Fields are `content`, `version`, `evidence`, `lineage`, and `last_epoch`. The share body may be empty. `add_evidence(ev)` appends evidence, increments `version`, and updates `last_epoch`; `record_lineage(op, epoch, **extra)` adds a timestamped operation record. `to_dict()` and `from_dict()` provide serialization.
+Fields are `content`, `version`, `evidence`, `lineage`, and `last_epoch`. The shared body may be empty. `add_evidence(ev)` appends evidence, increments `version`, and updates `last_epoch`. `record_lineage(op, epoch, **extra)` adds a timestamped operation record. `to_dict()` and `from_dict()` provide serialization.
 
 ### `RoutedSkill`
 
-Required constructor fields are `id`, `content`, and `route_card`. Optional fields and defaults are:
+Construct an expert with an `id`, `content` and `route_card`. Optional fields track its scope, history and status.
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -86,41 +119,7 @@ Required constructor fields are `id`, `content`, and `route_card`. Optional fiel
 | `teaches_since_real_gain` | `0` | Teach calls since a family-level gain |
 | `ab_verified` | `False` | Whether direct family A/B evidence protects the expert from zero-hit retirement |
 
-`add_evidence()` and `record_lineage()` behave like their share-skill counterparts. `to_dict()` and `from_dict()` serialize the complete record.
-
-## Construct, save, and restore
-
-```python
-from evomoskill import RoutedSkill, SharedSkill, SkillLibrary
-
-library = SkillLibrary("outputs/my_library", kmax=4)
-library.shared = SharedSkill(
-    content="Read the task, use the available evidence, and verify the final answer."
-)
-library.add_routed(RoutedSkill(
-    id="r001",
-    family="qa_date",
-    content="For date questions, return the date or year supported by the context.",
-    route_card="Questions asking for a year, date, or duration.",
-    signature_keywords=["year", "date"],
-    ab_verified=True,
-))
-library.save()
-
-restored = SkillLibrary.load_or_init("outputs/my_library", kmax=4)
-print(restored.context_for("r001"))
-```
-
-`SkillLibrary(out_root, kmax, m_birth=4, m_gate=4)` initializes empty state and creates the output/routed directories. `load_or_init()` returns an empty library when `library.json` does not exist; otherwise it restores capacity, metadata, skills, assignments, cache, and optional precedents. Values stored in `library.json` take precedence over capacity arguments during loading.
-
-Call `save()` after mutations that must survive restart. Some mutation helpers immediately write their changed Markdown/metadata body, but `save()` synchronizes the central index and other artifacts.
-
-Inspect without modifying the library:
-
-```bash
-evomoskill-inspect outputs/my_library --hashes
-evomoskill-inspect outputs/my_library --json
-```
+`add_evidence()` and `record_lineage()` behave like their shared-skill counterparts. `to_dict()` and `from_dict()` serialize the complete record.
 
 ## `SkillLibrary` API
 
@@ -130,7 +129,7 @@ evomoskill-inspect outputs/my_library --json
 |---|---|
 | `active` | Active routed experts only |
 | `K` | Number of active experts |
-| `by_id(rid)` | Find an active or dormant expert; return `None` if absent |
+| `by_id(rid)` | Find an active or dormant expert and return `None` if absent |
 | `next_id()` | Allocate `rNNN` and advance the ID counter |
 | `capacity_available()` | Whether `K < kmax` |
 | `snapshot_summary()` | Counts, approximate token costs, and per-expert routing/version/status summary |
@@ -139,13 +138,13 @@ evomoskill-inspect outputs/my_library --json
 
 | Member | Behavior |
 |---|---|
-| `shared_tokens()` | Cheap share-body token estimate |
+| `shared_tokens()` | Estimated tokens in the shared skill |
 | `routed_tokens(rid)` | Estimated tokens for one expert, or zero for no/unknown ID |
 | `avg_routed_tokens()` | Mean estimated size across active experts |
-| `cost(routed_id_counts=None)` | Share plus average routed estimate; caller adds `kappa * K` |
+| `cost(routed_id_counts=None)` | Shared plus average expert estimate. The caller adds `kappa * K` |
 | `route_cards()` | Compact records for active experts only |
 
-The token estimate is approximately four characters per token and is intended for gating/cost accounting, not provider billing.
+The optimizer estimates token counts using approximately four characters per token.
 
 ### Skill mutations
 
@@ -153,15 +152,15 @@ The token estimate is approximately four characters per token and is intended fo
 |---|---|
 | `add_routed(sk)` | Add an expert and write its body/metadata |
 | `replace_routed_content(rid, content, route_card, signature, ev)` | Rewrite an existing expert, add evidence, record lineage, and write its files |
-| `set_shared(content, ev)` | Rewrite the share skill with evidence and lineage |
-| `promote_to_shared(rid, content, ev)` | Move routed content into the share skill |
-| `demote_from_shared(rid, content, ev)` | Move share content into a new or existing routed expert |
+| `set_shared(content, ev)` | Rewrite the shared skill with evidence and lineage |
+| `promote_to_shared(rid, content, ev)` | Move routed content into the shared skill |
+| `demote_from_shared(rid, content, ev)` | Move shared content into a new or existing routed expert |
 | `retire(rid, epoch, reason)` | Move an active expert to the dormant pool without deleting its history |
-| `revive(rid, epoch)` | Reactivate a dormant expert; return whether revival occurred |
+| `revive(rid, epoch)` | Reactivate a dormant expert and return whether revival occurred |
 | `merge_into(keep_id, drop_id, content, ev, route_card=None, signature=None)` | Absorb one expert into a survivor while retaining the survivor's identity |
 | `split(...)` | Keep the source identity for half A, create half B with a new ID, and preserve source history |
 
-`merge(...)` is retained for backward compatibility. It creates a new ID and retires both sources; new code should use `merge_into()` when survivor identity must be preserved.
+`merge(...)` creates a new ID and retires both source experts. Use `merge_into()` to retain the surviving expert's ID.
 
 ### Assignments and cache
 
@@ -178,30 +177,30 @@ library.cache_route("normalized task description", "r001")
 assert library.lookup_cached_route("normalized task description") == "r001"
 ```
 
-`record_assignment()` appends the assignment and adds its task ID to the selected expert's support set. `cache_route()` stores `none` for `None`; `lookup_cached_route()` maps that sentinel back to `None`. A missing cache key also returns `None`, so callers that must distinguish “missing” from “cached abstention” should inspect `router_cache` explicitly.
+`record_assignment()` appends the assignment and adds its task ID to the selected expert's support set. `cache_route()` stores `none` for `None`. `lookup_cached_route()` maps that sentinel back to `None`. A missing cache key also returns `None`, so callers that must distinguish “missing” from “cached abstention” should inspect `router_cache` explicitly.
 
 ### Prompt composition
 
 | Member | Behavior |
 |---|---|
-| `context_for(routed_id)` | Nonblank share body followed by the selected nonblank expert body |
+| `context_for(routed_id)` | Nonblank shared body followed by the selected nonblank expert body |
 | `context_for_qa(family)` | Share base with family sections removed, plus only the matching SearchQA family section |
 | `context_for_qa_v5(routed_id, family)` | Share base, matching family section, optional routed expert, then matching precedent cards |
 
-All three paths filter internal format markers when `detox_on_inject` is true (the default). SearchQA family sections use `<!-- FAMILY_SECTION <family> -->` markers inside the share body. An unmatched family receives the share base. With no family sections or precedents, `context_for_qa_v5()` reduces to normal share-plus-routed composition.
+All three paths filter internal format markers when `detox_on_inject` is true (the default). SearchQA family sections use `<!-- FAMILY_SECTION <family> -->` markers inside the shared body. An unmatched family receives the shared base. With no family sections or precedents, `context_for_qa_v5()` reduces to the shared skill followed by the selected expert.
 
 ### Isolated candidates
 
-`eval_clone(shared_override=None, routed_overrides=None, add_routed=None)` creates a gate-time copy with independent persistent fields. Routed overrides accept `content`, `route_card`, and `signature_keywords`; added experts can also provide support IDs, birth epoch, and family. Precedents and detox settings are carried into the clone. `full_clone()` is the no-override equivalent.
+`eval_clone(shared_override=None, routed_overrides=None, add_routed=None)` creates a gate-time copy with independent persistent fields. Routed overrides accept `content`, `route_card`, and `signature_keywords`. Added experts can also provide support IDs, birth epoch, and family. Precedents and detox settings are carried into the clone. `full_clone()` is the no-override equivalent.
 
-The clone uses the same `out_root` string. Treat it as an in-memory candidate: calling `save()` on it can write into that directory.
+The clone uses the same `out_root` as its parent. Keep it in memory during comparisons because calling `save()` writes to that directory.
 
 ## Protected rule blocks
 
-The module exposes `PROTECTED_MARKERS` and helpers for slow-update-controlled regions:
+The slow-update operation manages two marked regions.
 
-- Share skill: `<!-- SLOW_UPDATE_START -->` through `<!-- SLOW_UPDATE_END -->`.
-- Routed expert: `<!-- CORE_RULES_START -->` through `<!-- CORE_RULES_END -->`.
+- Shared instructions use `<!-- SLOW_UPDATE_START -->` through `<!-- SLOW_UPDATE_END -->`.
+- Expert instructions use `<!-- CORE_RULES_START -->` through `<!-- CORE_RULES_END -->`.
 
 | Helper | Behavior |
 |---|---|
@@ -211,18 +210,8 @@ The module exposes `PROTECTED_MARKERS` and helpers for slow-update-controlled re
 | `enforce_protected_block(old_body, new_body, kind)` | Restore the old block byte-for-byte after a candidate edit and return `(fixed_body, restored)` |
 | `tokenize(text)` | Lowercase alphanumeric token set used by lexical helpers |
 
-`kind` is `shared` or `routed`. Protected blocks are a programmatic invariant: ordinary candidate edits cannot alter them; the trusted slow-update writer must use the replacement helper.
+`kind` is `shared` or `routed`. Ordinary candidate edits preserve these blocks. The slow-update writer changes them with `replace_protected_field()`.
 
-## Evaluation and library safety
+## Evaluation behavior
 
-The evaluator performs a pre-evaluation sweep that retires active experts with zero training routing hits unless `ab_verified=True`. This is **in memory by default**. Setting `EVOMOSKILL_EVAL_SAVE_SWEEP=1` writes the changed library back to its source directory; leave it unset for an unchanged evaluation library.
-
-Use this discipline:
-
-1. Select the library on validation evidence only.
-2. Keep the selected directory and relevant routing settings unchanged; optionally record local hashes.
-3. Evaluate `test/items.json` under your declared protocol, writing to a separate output root.
-4. Do not revise skills, scopes, router settings, or library choice because of test output.
-5. Keep test tasks and answers out of evidence, precedents, optimizer memory, and teacher prompts.
-
-Optional precedent cards are de-identified optimizer state, not a license to include benchmark answers. Review generated libraries and logs before redistribution.
+At evaluation time, the loader retires active experts with zero training routing hits unless they carry direct A/B verification (`ab_verified=True`). By default this change lives in memory. Leave `EVOMOSKILL_EVAL_SAVE_SWEEP` unset to preserve the saved run. [Evaluate a library](../REPRODUCTION.md)

@@ -1,223 +1,46 @@
-# Reproducing the training/evaluation pipeline
+# Train and evaluate with the paper configurations
 
-## What reproduction means here
+This workflow trains an ALFWorld skill library and evaluates it in unseen households. Run the commands from the repository root with your model endpoints configured and `ALFWORLD_DATA` pointing to the downloaded games. [ALFWorld quick start](guide/quickstart.md)
 
-This guide reproduces the **method workflow**: install the source, prepare your own endpoints and data, cold-start a new library, select it with validation evidence, and evaluate that explicitly supplied library.
-
-It starts from empty library state and does not promise recovery of published numbers. This method-source release ships no trained artifacts or benchmark result claims. Your outputs depend on your model deployments, data revisions, runtime, stochastic decoding, and configuration.
-
-## 1. Install and check the source
-
-Requirements: Python 3.10 or later. From the repository root:
+## 1. Train on the full split
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
-evomoskill-doctor
+evomoskill-train --config configs/paper/alfworld.yaml \
+  --split_dir data/manifests/alfworld --out_root outputs/alfworld-full
 ```
 
-An optional no-API interface check is:
+Choose a new output directory. The trainer draws from 90 training games, proposes changes to the instructions and uses 24 held-out validation games to check candidate edits. The paper configuration sets six epochs and allows up to seven experts. [Protocol settings](METHOD.md#protocol-settings)
+
+## 2. Select the library
+
+Use validation performance to choose among runs or settings. Keep the selected run directory together. `library.json` stores the skill state, `shared.md` and `routed/` expose the instructions, and `config.json` records the training settings. To record which library you selected, inspect it with hashes.
 
 ```bash
-python examples/build_toy_library.py --output outputs/toy_library --force
-evomoskill-inspect outputs/toy_library --hashes
+evomoskill-inspect outputs/alfworld-full --hashes
 ```
 
-The toy library is created locally and validates only construction, serialization, loading, and prompt composition.
-
-## 2. Configure model services
-
-Training requires a frozen student endpoint and a teacher/optimizer endpoint. Evaluation requires the student and usually a router. Configure your own OpenAI-compatible services through environment variables or the repository's ignored `.env`:
+## 3. Evaluate in unseen households
 
 ```bash
-cp .env.example .env
+evomoskill-eval --bench alfworld --lib_dir outputs/alfworld-full \
+  --load_run_config --unseen_split data/manifests/alfworld \
+  --out_root outputs/alfworld-eval --max_steps 50 --max_tokens 16384
 ```
 
-```dotenv
-EVOMOSKILL_TARGET_BASE_URL=http://localhost:8000/v1
-EVOMOSKILL_TARGET_API_KEY=
-EVOMOSKILL_TARGET_MODEL=your-student-model
+`--unseen_split` takes the root containing `test/items.json`. The evaluator runs the selected library on the 134 games listed there. `--load_run_config` reads the supported routing and prompt-injection settings from the selected run's `config.json`. Use a separate output directory and leave `EVOMOSKILL_EVAL_SAVE_SWEEP` unset to preserve that library.
 
-EVOMOSKILL_OPTIMIZER_BASE_URL=https://teacher.example.invalid/v1
-EVOMOSKILL_OPTIMIZER_API_KEY=your-local-secret
-EVOMOSKILL_OPTIMIZER_MODEL=your-teacher-model
-EVOMOSKILL_EVAL_ROUTER_MODEL=your-router-model
-```
+The default one-trial run writes `outputs/alfworld-eval/eval_summary.json`. Read `hard_acc` for the fraction of tasks completed. With `--eval_trials` greater than one, read `eval_summary_trials.json` for aggregates and `eval_trials_detail.json` for individual trials.
 
-Use actual deployment IDs exposed by your servers. Process-environment values take precedence over `.env`. No teacher candidate generation occurs during evaluation, but router calls can still incur cost.
+## Use SearchQA for text-only tasks
 
-For an environment-only presence check, export the variables in the current shell and run:
+After [preparing the questions](guide/data.md#searchqa), train on the SearchQA split and evaluate the library you selected using validation questions. The wrappers select the benchmark's paper YAML and its single-step evaluation budget.
 
 ```bash
-evomoskill-doctor --require-model-config --json
+EVOMOSKILL_OUT_ROOT=outputs/searchqa-full bash scripts/run_benchmark.sh searchqa
+EVOMOSKILL_OUT_ROOT=outputs/searchqa-eval \
+  bash scripts/eval_frozen.sh searchqa outputs/searchqa-full --load_run_config
 ```
 
-This does not test connectivity, credentials, or model behavior.
+The evaluator reports exact match against accepted answers and token F1 for partial overlap. ScienceWorld reports the official simulator score. SpreadsheetBench uses hard accuracy on the specified workbook cells. [Benchmark data](guide/data.md)
 
-## 3. Prepare benchmark payloads
-
-Split definitions are included; simulator files, source dataset rows, workbooks, model weights, credentials, and generated outputs are not. Use the included manifests without moving test tasks into optimization.
-
-### ALFWorld
-
-```bash
-python -m pip install -e ".[alfworld]"
-export ALFWORLD_DATA=/path/to/alfworld
-```
-
-The data root must contain the official `json_2.1.1` train/validation layout required by the adapter. The included manifest defines 90 train, 24 validation, and 134 unseen test tasks.
-
-### ScienceWorld
-
-```bash
-python -m pip install -e ".[scienceworld]"
-```
-
-Provide a compatible simulator and Java runtime. The included manifest defines 60 train, 18 validation, and 149 test tasks. Training rejects exact train/validation episode overlap.
-
-### SearchQA
-
-```bash
-python -m pip install -e ".[searchqa]"
-evomoskill-materialize-searchqa --output-dir data/searchqa_split
-```
-
-This obtains `lucadiliello/searchqa` and writes 400 train, 200 validation, and 1,400 test items. For local parquet input:
-
-```bash
-evomoskill-materialize-searchqa \
-  --local-data-dir /path/to/parquet \
-  --output-dir data/searchqa_split
-```
-
-### SpreadsheetBench
-
-Obtain the external workbook payload and optionally install recalculation support:
-
-```bash
-python -m pip install -e ".[spreadsheet]"
-export EVOMOSKILL_SB_DATA_ROOT=/path/to/spreadsheetbench
-```
-
-The included manifests define 80 train, 40 validation, and 280 test tasks. Base installation includes `openpyxl`; workbook binaries remain external. Execute generated spreadsheet code only in a disposable, least-privilege environment.
-
-SpreadsheetBench training starts empty by default. Optional user-owned inputs must be explicit paths in your local YAML:
-
-```yaml
-sb_seed_manual: /path/to/your_seed.md
-sb_template_bank: /path/to/your_templates.json
-```
-
-Leave either or both as `""` when not needed. No built-in manuals or template assets are required.
-
-## 4. Cold-start a new library
-
-Use a fresh output directory. The trainer creates library state and optimizes it using train and validation items; it does not require an initial library directory.
-
-For SearchQA with the protocol configuration:
-
-```bash
-evomoskill-train \
-  --config configs/paper/searchqa.yaml \
-  --split_dir data/searchqa_split \
-  --out_root outputs/searchqa_training
-```
-
-For another benchmark, use the matching `configs/paper/<benchmark>.yaml` and supply its payload. The generic wrapper selects that file automatically:
-
-```bash
-EVOMOSKILL_OUT_ROOT=outputs/my_training \
-EVOMOSKILL_SPLIT_DIR="$PWD/data/searchqa_split" \
-  bash scripts/run_benchmark.sh searchqa
-```
-
-For a reduced execution check instead:
-
-```bash
-evomoskill-train \
-  --config configs/quickstart/searchqa.yaml \
-  --split_dir data/searchqa_split \
-  --out_root outputs/searchqa_smoke \
-  --smoke --num_epochs 1
-```
-
-A smoke run truncates optimization work and is not a full training protocol. Worker and candidate settings should be sized to your endpoint quotas, simulator capacity, time budget, and cost limit.
-
-## 5. Select and inspect your library
-
-Use validation evidence for every selection decision. Do not choose a library, router setting, decoding setting, or epoch by looking at test output.
-
-Inspect the chosen directory without intentionally modifying it:
-
-```bash
-evomoskill-inspect /path/to/your_library --hashes
-evomoskill-inspect /path/to/your_library --json
-```
-
-The directory must contain at least `library.json` and `shared.md`. A normal saved library also contains routing cards, expert Markdown/metadata, assignments, and optional cache/precedent state. Keep the directory unchanged during final evaluation and write evaluation output elsewhere.
-
-## 6. Evaluate the selected library
-
-The generic evaluator always takes your library through `--lib_dir`:
-
-```bash
-EVOMOSKILL_TARGET_MODEL=your-student-model \
-evomoskill-eval \
-  --bench searchqa \
-  --lib_dir /path/to/your_library \
-  --unseen_split data/searchqa_split \
-  --out_root outputs/my_evaluation \
-  --conditions evomoskill \
-  --eval_trials 1 \
-  --max_steps 1 --max_tokens 16384
-```
-
-If the library directory includes your sanitized training `config.json`, add `--load_run_config` when you want its supported router/injection subset restored. Without that option, evaluator defaults apply.
-
-The user-library shell wrapper has this interface:
-
-```bash
-bash scripts/eval_frozen.sh <benchmark> <library-dir> [extra eval options]
-```
-
-Example with optional environment overrides:
-
-```bash
-EVOMOSKILL_TARGET_MODEL=your-student-model \
-EVOMOSKILL_OUT_ROOT=outputs/my_wrapped_evaluation \
-EVOMOSKILL_SPLIT_DIR="$PWD/data/searchqa_split" \
-  bash scripts/eval_frozen.sh searchqa /path/to/your_library
-```
-
-Additional arguments are forwarded to `evomoskill-eval`. SpreadsheetBench requires a fresh or empty output root for every invocation. Leave `EVOMOSKILL_EVAL_SAVE_SWEEP` unset so the source library remains unchanged.
-
-## 7. Interpret only your own run outputs
-
-Single-trial evaluation writes `eval_summary.json`. Multiple trials write `eval_summary_trials.json` and `eval_trials_detail.json`. Routing logs are JSONL. Optional per-item and prediction outputs can contain sensitive task content and gold answers; protect them and never feed them back into optimization.
-
-Metric definitions are benchmark-specific:
-
-- ALFWorld: unseen task success.
-- ScienceWorld: official task score, with hard completion also exposed by the evaluator.
-- SearchQA: exact match, with token F1 also exposed.
-- SpreadsheetBench: hard workbook accuracy.
-- SkillLearnBench: binary verifier task success through its separate integration.
-
-Do not substitute one metric for another or treat reduced `--limit`, `--stride`, smoke, or seen-only runs as full test evaluations. This documentation intentionally provides no expected scores.
-
-## 8. Repeatability checklist
-
-For your own run, record:
-
-- configuration file and explicit CLI overrides;
-- random seed and trial count;
-- student, teacher, and router deployment IDs and serving versions;
-- decoding and token limits;
-- split manifest and source-data revisions;
-- simulator, Java, workbook-tool, and dependency versions;
-- library directory hashes after validation selection;
-- evaluation command and separate output directory.
-
-Keep train/validation/test access separated throughout. A repeated pipeline with different endpoints or environments is a new measurement, not guaranteed recovery of any earlier outcome.
+For comparisons across runs, record the split IDs, data revision, model deployments, decoding parameters and trial count alongside the library hashes. SkillLearnBench uses Docker and a separate driver. [SkillLearnBench walkthrough](https://github.com/Irving-Feng/EvoMoSkill/blob/main/benchmarks/SkillLearnBench/README.md)

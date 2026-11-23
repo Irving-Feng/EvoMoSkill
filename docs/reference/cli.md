@@ -1,234 +1,106 @@
-# CLI reference
+# Command-line reference
 
-Install the package in an isolated Python 3.10+ environment to expose the console commands:
-
-```bash
-python -m pip install -e ".[dev]"
-evomoskill-doctor
-```
-
-Commands can also be invoked through corresponding files in `scripts/`. Paths in examples are relative to the repository root. Training and evaluation make quota-consuming and potentially paid model calls unless explicitly described as offline.
+Run these commands from the repository root after installation. Each command accepts `--help`. Training and evaluation call model services. You can check an installation or inspect a saved library offline.
 
 ## `evomoskill-train`
 
-Cold-start a share skill, routed experts, and router scopes while keeping the student frozen. No initial library is required.
+Train a library using a benchmark configuration and its training and validation data.
 
 ```bash
-evomoskill-train \
-  --config configs/paper/searchqa.yaml \
-  --split_dir data/searchqa_split \
-  --out_root outputs/searchqa_training
+evomoskill-train --config configs/paper/searchqa.yaml \
+  --split_dir data/searchqa_split --out_root outputs/searchqa-full
 ```
 
-### Options
+| Option | Meaning |
+| --- | --- |
+| `--config PATH` | Training YAML. Default is `configs/paper/alfworld.yaml` |
+| `--bench NAME` | Override the benchmark named in YAML |
+| `--out_root PATH` | Library and training output. Default is `outputs/<benchmark>_<timestamp>` |
+| `--split_dir PATH` | Directory containing `train/items.json` and `val/items.json` |
+| `--seen_split_dir PATH` | Optional seen-split root |
+| `--skillopt_dir PATH` | Root for runtime resources and default data paths |
+| `--alfworld_data PATH` | Root of the ALFWorld game files |
+| `--smoke` | Apply reduced budgets and use up to 24 training items |
+| `--num_epochs N`, `--batch_size N` | Epoch count and training batch size |
+| `--workers N` | Environment workers for discovery rollouts |
+| `--max_api_workers N` | Model-call concurrency. Also sets analyst workers |
+| `--gate_tasks N`, `--anchor_tasks N` | Number of tasks per candidate check and number of anchor tasks |
+| `--discovery_budget N`, `--q_channels N` | Discovery budget and candidate channel count |
+| `--teacher_mode MODE`, `--router_mode MODE` | Teacher and routing modes |
 
-| Option | Default | Description |
-|---|---|---|
-| `--config PATH` | `configs/paper/alfworld.yaml` | Flat or nested YAML training configuration |
-| `--skillopt_dir PATH` | Repository root | Runtime/data root; vendored adapters need no separate checkout |
-| `--out_root PATH` | Generated | New run directory; otherwise `outputs/<benchmark>_<timestamp>` |
-| `--split_dir PATH` | Benchmark-specific | Root containing `train/items.json` and normally `val/items.json` |
-| `--seen_split_dir PATH` | Benchmark-specific | Seen-split root used by training machinery |
-| `--alfworld_data PATH` | Environment/default | ALFWorld payload root |
-| `--smoke` | Off | Apply reduced-budget presets and truncate training items to 24 |
-| `--num_epochs N` | `0` | Nonzero value overrides YAML/smoke epochs |
-| `--batch_size N` | `0` | Nonzero value overrides YAML/smoke batch size |
-| `--workers N` | `0` | Environment-build/discovery worker count |
-| `--max_api_workers N` | `0` | LLM API concurrency; also sets analyst workers |
-| `--gate_tasks N` | `0` | Override `gate_tasks_per_candidate` |
-| `--anchor_tasks N` | `0` | Override anchor-task count |
-| `--discovery_budget N` | `0` | Override discovery budget |
-| `--q_channels N` | `0` | Override candidate-channel setting |
-| `--teacher_mode MODE` | Empty | Override teacher mode |
-| `--router_mode MODE` | Empty | Override router mode |
-| `--bench NAME` | Empty | `alfworld`, `scienceworld`, `searchqa`, or `spreadsheetbench`; otherwise use YAML |
+A nonzero numeric override or nonempty mode takes precedence over its YAML or smoke setting. Supported environment overrides apply afterward. If the trainer cannot load a validation split, it warns and samples a validation partition from training every epoch. Supply a readable `val/items.json` to use the fixed validation protocol. [Configuration precedence](../guide/configuration.md)
 
-Zero numeric values and empty strings mean “do not override,” except that `--smoke` first supplies its own values. Explicit CLI values then apply, followed by supported environment overrides for workers, student deployment, and student token cap.
-
-One-epoch smoke example:
-
-```bash
-evomoskill-train \
-  --config configs/quickstart/searchqa.yaml \
-  --split_dir data/searchqa_split \
-  --out_root outputs/searchqa_smoke \
-  --smoke --num_epochs 1
-```
-
-### Default split roots
-
-When not supplied, SearchQA uses `data/searchqa_split` for both split arguments. Other defaults are under the runtime root:
-
-| Benchmark | `--split_dir` | `--seen_split_dir` |
-|---|---|---|
-| ALFWorld | `data/manifests/alfworld` | `data/manifests/alfworld_seen` |
-| ScienceWorld | `data/manifests/scienceworld` | `data/manifests/scienceworld_seen` |
-| SpreadsheetBench | `data/manifests/spreadsheetbench` | `data/manifests/spreadsheetbench` |
-
-SpreadsheetBench defaults its workbook root to `data/spreadsheetbench` under the runtime root when unconfigured. External payloads must be obtained separately. Its optional `sb_seed_manual` and `sb_template_bank` YAML settings default to empty strings; set them only to explicit user-supplied file paths.
-
-Training reads train and validation items. If validation loading fails or no validation file exists, it warns and falls back to a per-epoch random train partition; this is not equivalent to a fixed held-out validation protocol. Training writes a run `config.json` with the two API-key fields redacted when nonempty.
-
-### Training wrappers
-
-```bash
-bash scripts/run_alfworld.sh
-bash scripts/run_scienceworld.sh
-bash scripts/run_searchqa.sh
-bash scripts/run_spreadsheetbench.sh
-```
-
-The generic form is:
-
-```bash
-bash scripts/run_benchmark.sh <benchmark> [extra train options]
-```
-
-The wrapper selects `configs/paper/<benchmark>.yaml`. `EVOMOSKILL_CONFIG`, `EVOMOSKILL_SPLIT_DIR`, and `EVOMOSKILL_OUT_ROOT` override corresponding paths.
+SearchQA defaults to `data/searchqa_split`. The other benchmarks use `data/manifests/<benchmark>`. For seen splits, ALFWorld and ScienceWorld use `data/manifests/alfworld_seen` and `data/manifests/scienceworld_seen`. [Data setup](../guide/data.md)
 
 ## `evomoskill-eval`
 
-Evaluate an explicitly supplied, unchanged user library on `test/items.json`:
+Evaluate the selected library on `test/items.json` and write the scores to a separate directory.
 
 ```bash
-EVOMOSKILL_TARGET_MODEL=your-student-model \
-evomoskill-eval \
-  --bench searchqa \
-  --lib_dir /path/to/your_library \
-  --unseen_split data/searchqa_split \
-  --out_root outputs/searchqa_evaluation \
-  --conditions evomoskill \
-  --eval_trials 1 \
-  --max_steps 1 --max_tokens 16384
+evomoskill-eval --bench searchqa --lib_dir outputs/searchqa-full \
+  --load_run_config --unseen_split data/searchqa_split \
+  --out_root outputs/searchqa-eval --max_steps 1 --max_tokens 16384
 ```
 
-### Options
+| Option | Meaning |
+| --- | --- |
+| `--bench NAME` | `alfworld` (default), `scienceworld`, `searchqa` or `spreadsheetbench` |
+| `--lib_dir PATH` | Required directory containing the saved library |
+| `--out_root PATH` | Output directory. Default is `outputs/eval_<library-name>`. SpreadsheetBench requires a new or empty directory |
+| `--unseen_split PATH` | Root containing `test/items.json` |
+| `--seen_split PATH`, `--skip_unseen` | Add a seen split, or evaluate the supplied seen split alone |
+| `--target_model ID` | Student deployment. Defaults to the configured student |
+| `--load_run_config` | Read routing and prompt-injection options from `<lib_dir>/config.json` |
+| `--conditions LIST` | Evaluation conditions. The library uses `evomoskill` by default |
+| `--workers N`, `--history_length N` | Worker count (32) and student history window (2) |
+| `--max_steps N`, `--max_tokens N` | Rollout step limit (50) and completion-token limit (16,384) |
+| `--seed N`, `--eval_trials N` | Base seed (42) and repeat count (1) |
+| `--limit N`, `--stride N` | Subsample for a short check. Striding precedes the item limit |
+| `--sb_data_root PATH`, `--alfworld_data PATH` | Workbook root or ALFWorld game root |
+| `--skillopt_dir PATH` | Runtime root for default data and adapter paths |
+| `--dump_predictions PATH` | Write SearchQA questions, predictions, reference answers and per-item metrics as JSONL |
 
-| Option | Default | Description |
-|---|---|---|
-| `--skillopt_dir PATH` | Repository root | Runtime/data root |
-| `--lib_dir PATH` | **Required** | User library containing `library.json` |
-| `--out_root PATH` | `outputs/eval_<library-name>` | Separate evaluation output directory; SpreadsheetBench requires fresh/empty |
-| `--unseen_split PATH` | Benchmark-specific | Root containing `test/items.json` |
-| `--seen_split PATH` | Empty | Optional additional diagnostic seen split |
-| `--alfworld_data PATH` | Environment/default | ALFWorld payload root |
-| `--conditions LIST` | `evomoskill` | Public user-library workflow uses `evomoskill` |
-| `--workers N` | `32` | Evaluation worker count |
-| `--max_steps N` | `50` | Environment rollout step cap |
-| `--max_tokens N` | `16384` | Completion-token cap |
-| `--seed N` | `42` | Base environment seed |
-| `--history_length N` | `2` | Student memory window |
-| `--skip_unseen` | Off | Run only a supplied seen split; diagnostic use only |
-| `--eval_trials N` | `1` | Repeat with different environment seeds; values below one are clamped to one |
-| `--target_model ID` | `EVOMOSKILL_TARGET_MODEL` | Student deployment ID; set it explicitly for your service |
-| `--bench NAME` | `alfworld` | `alfworld`, `scienceworld`, `searchqa`, or `spreadsheetbench` |
-| `--sb_data_root PATH` | Runtime default | SpreadsheetBench workbook root |
-| `--limit N` | `0` | Keep only first N items after optional striding; diagnostic use only |
-| `--stride N` | `1` | Select `items[::stride]`; diagnostic use only |
-| `--load_run_config` | Off | Load supported router/injection subset from `<lib_dir>/config.json` |
-| `--dump_predictions PATH` | Empty | Write per-item predictions and gold answers as JSONL; protect the output |
+With `--load_run_config`, supported fields are `vacuum_fallback`, `router_temperature`, `router_cache`, `router_mode`, `transform_adjective_guard`, `router_allow_abstain`, `router_min_confidence` and `qa_section_inject`. The file must exist and contain valid JSON.
 
-Default unseen roots are `data/searchqa_split` for SearchQA and `data/manifests/<benchmark>` for other benchmarks under the runtime root.
+Read `eval_summary.json` for a single trial. For multiple trials, use `eval_summary_trials.json` for aggregates and `eval_trials_detail.json` for individual trials.
 
-`--load_run_config` restores these keys when present: `vacuum_fallback`, `router_temperature`, `router_cache`, `router_mode`, `transform_adjective_guard`, `router_allow_abstain`, `router_min_confidence`, and `qa_section_inject`. Other training fields are not imported. The file must exist and contain valid JSON when this option is requested.
-
-### Outputs and trials
-
-Single-trial evaluation writes `eval_summary.json`. Multiple trials write `eval_summary_trials.json` and `eval_trials_detail.json`, with per-condition aggregates and per-task trial detail. Routing logs are JSONL; trial suffixes prevent overwrites.
-
-SpreadsheetBench rejects a nonempty output root before model calls. Use a fresh path for every invocation; do not resume or mix workbook predictions from different runs. Each execution removes earlier prediction output before generated code and removes partial output after a nonzero exit or timeout.
-
-`EVOMOSKILL_EVAL_PERTASK` enables per-item JSONL. `--dump_predictions` additionally includes questions, gold answers, predicted answers, exact match, and F1; protect these files and never send them to the teacher.
-
-Before evaluation, active experts with zero routing hits and no direct A/B verification are retired **in memory**. `EVOMOSKILL_EVAL_SAVE_SWEEP=1` explicitly saves that mutation into the source library and should remain unset for final evaluation.
-
-### User-library wrapper
+## Shell wrappers
 
 ```bash
-EVOMOSKILL_TARGET_MODEL=your-student-model \
-EVOMOSKILL_OUT_ROOT=outputs/my_evaluation \
-EVOMOSKILL_SPLIT_DIR=data/searchqa_split \
-  bash scripts/eval_frozen.sh searchqa /path/to/your_library
+EVOMOSKILL_OUT_ROOT=outputs/searchqa-full bash scripts/run_benchmark.sh searchqa
+EVOMOSKILL_OUT_ROOT=outputs/searchqa-eval \
+  bash scripts/eval_frozen.sh searchqa outputs/searchqa-full --load_run_config
 ```
 
-Usage is:
-
-```bash
-bash scripts/eval_frozen.sh <benchmark> <library-dir> [extra eval options]
-```
-
-The wrapper passes the explicit library directory to `evomoskill-eval` and forwards additional options. `EVOMOSKILL_TARGET_MODEL` and `EVOMOSKILL_OUT_ROOT` are optional overrides. Other supported controls include `EVOMOSKILL_WORKERS`, `EVOMOSKILL_EVAL_TRIALS`, `EVOMOSKILL_EVAL_MAX_TOKENS`, `EVOMOSKILL_SPLIT_DIR`, and `EVOMOSKILL_SB_DATA_ROOT`. Use a fresh SpreadsheetBench output root for every invocation.
+The training wrapper selects the benchmark's paper YAML. The evaluation wrapper sets the benchmark's step limit. Both forward additional CLI options. [Wrapper environment variables](environment.md#shell-wrapper-paths-and-budgets)
 
 ## `evomoskill-doctor`
 
-Check Python, dependencies, packaged resources, optional split counts, and model-variable presence. It never makes model calls.
-
 ```bash
-evomoskill-doctor
 evomoskill-doctor --benchmark searchqa --split-dir data/searchqa_split
-evomoskill-doctor --require-model-config --json
 ```
 
-| Option | Description |
-|---|---|
-| `--benchmark NAME` | Also check benchmark-specific imports |
-| `--split-dir PATH` | Check readable `train/items.json`, `val/items.json`, and `test/items.json`, and report counts |
-| `--require-model-config` | Require student base URL/model and optimizer base URL/model variables |
-| `--json` | Emit a machine-readable report |
-
-The command exits zero only when every requested check passes. Model-variable validation checks presence, not endpoint reachability or credential validity. It reads the process environment rather than loading `.env`.
+Use `--benchmark` to check adapter imports and `--split-dir` to report the three split sizes. `--require-model-config` also checks for the required deployment variables in the process environment. `--json` prints a machine-readable report. A failed check gives a nonzero exit status.
 
 ## `evomoskill-inspect`
 
-Load and summarize a user library without intentionally modifying it.
-
 ```bash
-evomoskill-inspect /path/to/your_library
-evomoskill-inspect /path/to/your_library --hashes
-evomoskill-inspect /path/to/your_library --json
+evomoskill-inspect outputs/searchqa-full --hashes
 ```
 
-| Argument or option | Description |
-|---|---|
-| `lib_dir` | Required directory containing `library.json` and `shared.md` |
-| `--json` | Emit machine-readable JSON |
-| `--hashes` | Include SHA-256 for `library.json`, `shared.md`, `route_cards.json`, and routed Markdown bodies |
-
-The report includes active expert count, share size and approximate tokens, expert status/version/scope/routing hits/gate accepts, and precedent families. Token counts are estimates, not provider tokenizer output.
+Pass a library directory containing `library.json` and `shared.md`. The report includes active experts, scope descriptions, routing hits and approximate token counts. `--hashes` adds SHA-256 digests for library and skill files. `--json` prints a machine-readable report.
 
 ## `evomoskill-materialize-searchqa`
 
-Materialize runnable SearchQA train/validation/test payloads by joining included IDs to source rows.
-
 ```bash
-python -m pip install -e ".[searchqa]"
 evomoskill-materialize-searchqa --output-dir data/searchqa_split
 ```
 
-Use local source parquet files instead:
+| Option | Meaning |
+| --- | --- |
+| `--manifest-dir PATH` | ID manifests. Default is `data/manifests/searchqa` |
+| `--output-dir PATH` | Destination. Default is `data/searchqa_split` |
+| `--dataset NAME` | Hugging Face dataset. Default is `lucadiliello/searchqa` |
+| `--local-data-dir PATH` | Read the source Parquet shards from disk |
 
-```bash
-evomoskill-materialize-searchqa \
-  --local-data-dir /path/to/parquet \
-  --output-dir data/searchqa_split
-```
-
-| Option | Default | Description |
-|---|---|---|
-| `--manifest-dir PATH` | `data/manifests/searchqa` | Included ID manifests in `train/`, `val/`, and `test/` |
-| `--output-dir PATH` | `data/searchqa_split` | Destination for runnable splits |
-| `--dataset NAME` | `lucadiliello/searchqa` | Hugging Face dataset repository |
-| `--local-data-dir PATH` | Unset | Directory containing matching source parquet files; skips download |
-
-Source rows must contain `key`, `question`, `context`, and `answers`. Duplicate or missing included IDs fail materialization rather than silently changing the split.
-
-Output files are `train/items.json`, `val/items.json`, `test/items.json`, and `split_manifest.json`. Sizes are 400 train, 200 validation, and 1,400 test items. Only train and validation may participate in optimization and selection; test remains reserved for final evaluation.
-
-## Test-protocol checklist
-
-- Use train for rollouts, attribution, edits, scopes, and paired training gates.
-- Use validation for held-out acceptance and all library selection.
-- Keep the library and router configuration unchanged before test; write to a separate output root.
-- Never use test tasks or answers for teacher calls, optimizer memory, scope changes, or candidate choice.
-- Treat `--smoke`, `--limit`, `--stride`, and seen-only runs as diagnostics.
-- Keep generated-code execution isolated and credentials out of commands, configs, libraries, and logs.
+The source rows need `key`, `question`, `context` and `answers`. The materializer checks the requested IDs for missing or duplicate matches, then writes each split's `items.json` and a `split_manifest.json`.

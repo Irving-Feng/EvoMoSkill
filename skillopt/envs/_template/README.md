@@ -1,44 +1,10 @@
-# Benchmark Template
+# Build a SkillOpt environment adapter
 
-This directory provides scaffold files for adding a new benchmark to SkillOpt.
+An adapter turns benchmark examples into episodes a student can attempt and scores the resulting actions. Use this scaffold to implement the data loader and rollout for a new task.
 
-## Files
+1. Copy this directory to `skillopt/envs/<benchmark>/`. Rename `loader_template.py` to `dataloader.py` and `env_template.py` to `adapter.py`. Give the classes benchmark-specific names and update the loader import in `adapter.py`.
+2. Implement `_normalize_item` in the loader. Give each example a stable ID and map its task input and reference fields. The template reads JSON or JSONL split files.
+3. Implement `rollout` in the adapter. Build the task input, run the student with its skill instructions and use the benchmark's scorer. Return each example's `id`, binary `hard` score and numeric `soft` score. Override the inherited reflection behavior if the task requires different feedback.
+4. Exercise the adapter with a small synthetic split. Check that the IDs survive loading and that both a successful attempt and a failed attempt receive the expected scores.
 
-- `env_template.py` — Environment adapter template (subclasses
-  `EnvAdapter`; implements the 4 abstract methods so the file is
-  instantiable out of the box — `reflect` is inherited).
-- `loader_template.py` — Data loader template (subclasses
-  `SplitDataLoader`; implements `load_split_items` for `.json`/`.jsonl`).
-- `config_template.yaml` — Config file template.
-
-## Usage
-
-1. **Copy the directory:**
-   ```bash
-   cp -r skillopt/envs/_template skillopt/envs/your_benchmark
-   ```
-2. **Rename the files** (drop the `_template` suffix):
-   ```bash
-   cd skillopt/envs/your_benchmark
-   mv env_template.py    adapter.py
-   mv loader_template.py dataloader.py
-   ```
-   …and inside each file rename the classes
-   (`TemplateBenchmarkEnv → YourBenchmarkAdapter`,
-   `TemplateBenchmarkLoader → YourBenchmarkLoader`)
-   and fix the cross-import in `adapter.py`.
-3. **Implement the TODO blocks** inside `adapter.py:rollout` and the
-   `_normalize_item` helper in `dataloader.py`. (`reflect` is inherited from
-   `EnvAdapter`; override it only for custom reflection logic.)
-4. **Register** the adapter — add a `try / except ImportError` block in
-   `scripts/train.py`'s `_register_builtins()` mapping the registry key
-   to your `YourBenchmarkAdapter` class. There is no
-   `BENCHMARK_REGISTRY` dict in `skillopt/envs/__init__.py`; the live
-   registry is `_ENV_REGISTRY` in `scripts/train.py`.
-5. **Create the config** at `configs/your_benchmark/default.yaml`
-   (start from `config_template.yaml`). `_base_` is a **string path**,
-   not a list.
-
-For EvoMoSkill's released manifests and external payload layout, see the
-[Data Preparation guide](../../../docs/guide/data.md). The vendored template
-retains SkillOpt's adapter-oriented instructions for runtime developers.
+The [loader](loader_template.py), [adapter](env_template.py) and [example configuration](config_template.yaml) illustrate the SkillOpt interface. To expose a new benchmark through the EvoMoSkill CLI, wire its split paths, rollout and metric into the [training entry point](../../../scripts/train_evomoskill.py), [rollout dispatch](../../../evomoskill/rollout.py) and [evaluator](../../../scripts/eval_evomoskill.py). The [data guide](../../../docs/guide/data.md) describes the layouts used by the existing adapters.

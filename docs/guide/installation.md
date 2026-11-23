@@ -1,78 +1,38 @@
-# Installation
+# Install EvoMoSkill
 
-## Requirements
-
-- Python 3.10 or newer
-- An isolated virtual environment
-- Benchmark-specific simulators, datasets, or workbooks only for workflows that need them
-- Your own OpenAI-compatible model endpoints only for online training or evaluation
-
-Run these commands from the repository root:
+Use Python 3.10 or later. Clone the repository and activate a virtual environment so that the commands below use the same Python and packages.
 
 ```bash
+git clone https://github.com/Irving-Feng/EvoMoSkill.git
+cd EvoMoSkill
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
-```
-
-The editable installation provides the `evomoskill-*` command-line tools. Base dependencies include `openpyxl` for SpreadsheetBench execution; optional workbook recalculation requires the `spreadsheet` extra.
-
-## Optional dependencies
-
-Install only the extras required by your workflow:
-
-```bash
-python -m pip install -e ".[searchqa]"       # SearchQA data materialization
-python -m pip install -e ".[alfworld]"       # ALFWorld simulator
-python -m pip install -e ".[scienceworld]"   # ScienceWorld + Java helper
-python -m pip install -e ".[spreadsheet]"    # Optional workbook recalculation
-python -m pip install -e ".[docs]"           # Documentation toolchain
-```
-
-The `dev` extra installs pytest, Ruff, and the build frontend. Installing a benchmark extra does not supply its external data payload; see the [data guide](data.md).
-
-## Verify the installation offline
-
-```bash
+python -m pip install -e ".[alfworld]"
 evomoskill-doctor
-bash scripts/smoke.sh
 ```
 
-The doctor checks Python, dependencies, packaged prompts, and runtime adapters. The smoke script runs the doctor and builds/reloads the toy library. Neither makes model calls.
+The `alfworld` extra installs the simulator for the household-task quick start. Look for `EvoMoSkill doctor: OK` to confirm that Python can load the core dependencies and find the packaged prompts.
 
-To check a materialized split without contacting a model service:
+## Choose dependencies for another workflow
+
+Install extras in the same environment. For example, `python -m pip install -e ".[searchqa]"` adds the SearchQA dataset reader. Use `python -m pip install -e .` for library inspection alone.
+
+| Extra | What it adds |
+| --- | --- |
+| `alfworld` | ALFWorld simulator and configuration dependencies |
+| `searchqa` | Dataset reader for preparing SearchQA questions |
+| `scienceworld` | ScienceWorld simulator and a Java runtime helper |
+| `spreadsheet` | Optional formula recalculation for SpreadsheetBench workbooks |
+| `dev` | pytest, Ruff and the package build tool |
+| `docs` | MkDocs and the Material theme |
+
+Simulator files and workbooks have benchmark-specific setup steps. [Prepare benchmark data](data.md)
+
+## Try the library interface offline
 
 ```bash
-evomoskill-doctor --benchmark searchqa --split-dir data/searchqa_split
+python examples/build_toy_library.py --output outputs/toy_library
+evomoskill-inspect outputs/toy_library --hashes
 ```
 
-The doctor can also check that model variables are present in the current process environment. It does not load `.env` itself or test endpoint reachability:
-
-```bash
-evomoskill-doctor --require-model-config --json
-```
-
-## Configure live services only when needed
-
-Offline installation and diagnostics need no API key. For online training or evaluation, create a local environment file:
-
-```bash
-cp .env.example .env
-```
-
-Replace the placeholders with your own OpenAI-compatible student and teacher deployments:
-
-```dotenv
-EVOMOSKILL_TARGET_BASE_URL=http://localhost:8000/v1
-EVOMOSKILL_TARGET_API_KEY=
-EVOMOSKILL_TARGET_MODEL=your-student-model
-
-EVOMOSKILL_OPTIMIZER_BASE_URL=https://teacher.example.invalid/v1
-EVOMOSKILL_OPTIMIZER_API_KEY=your-local-secret
-EVOMOSKILL_OPTIMIZER_MODEL=your-teacher-model
-```
-
-Process-environment values take precedence over `.env`. Training and evaluation read only this repository's `.env`, or the file named by `EVOMOSKILL_ENV_FILE`; they do not search ancestor directories. Persisted training configurations redact both API-key fields, but other logs and outputs are not generally sanitized.
-
-Never commit `.env`, credentials, generated outputs, or private user libraries. Live calls can incur provider charges. Continue with the [offline and online quick starts](quickstart.md).
+The example builds one shared skill and two experts. It reloads them and checks the text an agent would receive with and without an expert. Open `outputs/toy_library/shared.md` and compare it with one of the Markdown files under `routed/`. To learn instructions from tasks, continue with the [ALFWorld quick start](quickstart.md).

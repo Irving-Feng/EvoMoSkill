@@ -1,35 +1,14 @@
 # EvoMoSkill
 
-EvoMoSkill evolves a **mixture of readable skills for a frozen student LLM**. It maintains a cross-family share skill, task-family experts, and a router that selects at most one expert or abstains. Optimization changes the external skill library and routing scopes—not student weights or benchmark scorers.
+EvoMoSkill teaches a frozen language-model agent by editing the instructions it reads. Every task receives a shared skill. A router can add one expert with a procedure for that kind of task. Both the instructions and the descriptions used for routing are readable after training.
 
-The optimizer uses **Credit-Assigned Gradient Descent (CreAGD)** to attribute failures, propose bounded skill or routing edits, evaluate candidates on the tasks they would serve, and accept revisions only after repeated, history-calibrated, and held-out checks.
+**Start with ALFWorld.** Follow a student through text-based household tasks, train for one epoch and open the instructions it learned. [Install EvoMoSkill](guide/installation.md) · [Train your first library](guide/quickstart.md)
 
-> **Method-source release:** no trained artifacts, historical checkpoints, finished skill libraries, or benchmark result claims are shipped. Cold-start a new library on your own endpoints and data, then evaluate that library by passing its directory explicitly.
-
-## Start here
-
-| Guide | Purpose |
-|---|---|
-| [Installation](guide/installation.md) | Create an environment, install EvoMoSkill, and select benchmark extras. |
-| [Quick start](guide/quickstart.md) | Build a toy library offline or opt in to the online SearchQA smoke run. |
-| [Data preparation](guide/data.md) | Prepare external benchmark payloads and materialize the included splits. |
-| [Configuration](guide/configuration.md) | Choose protocol or smoke settings and configure your own services. |
-| [Method](METHOD.md) | Read the CreAGD procedure, expert lifecycle, and protocol hyperparameters. |
-| [Library format](guide/library.md) | Construct, save, inspect, and load user-owned libraries. |
-| [Pipeline reproduction](REPRODUCTION.md) | Repeat the training/evaluation workflow with a newly trained library. |
-
-## Choose a workflow
-
-| Workflow | Purpose | Live model calls |
-|---|---|---|
-| Offline toy quick start | Validate construction, routing context, serialization, and inspection. | None |
-| Offline diagnostics | Check source resources, dependencies, and optional split counts. | None |
-| Online SearchQA smoke | Exercise a reduced training pipeline with your own services. | **Yes; may incur charges** |
-| Cold-start training | Optimize a new library from empty initial state. | Yes |
-| User-library evaluation | Evaluate an explicitly supplied, unchanged library on test data. | Yes |
-
-Smoke, limited, and strided runs validate execution only. Evaluation does not require teacher candidate generation, but it still invokes the student and usually the router.
-
-## Core invariant
-
-At deployment, the student receives the task, share skill, and zero or one routed expert. During optimization, training tasks drive edits, validation tasks support acceptance and selection, and test tasks remain reserved for final evaluation of the selected library.
+| If you want to… | Read |
+| --- | --- |
+| Understand why a failed task leads to a particular edit | [How skill evolution works](METHOD.md) |
+| Set up a simulator or load benchmark workbooks | [Prepare benchmark data](guide/data.md) |
+| Change training budgets or model deployments | [Configure a run](guide/configuration.md) |
+| Run the paper configuration and evaluate a selected library | [Train and evaluate](REPRODUCTION.md) |
+| Load a library from Python or inspect its Markdown | [Skill library format and API](guide/library.md) |
+| Look up a command or service setting | [CLI options](reference/cli.md) · [Environment variables](reference/environment.md) |

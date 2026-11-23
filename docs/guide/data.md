@@ -1,111 +1,73 @@
-# Data Preparation
+# Prepare benchmark data
 
-EvoMoSkill ships split manifests but not bulk benchmark payloads. Dataset rows, simulator files, workbooks, model weights, credentials, and generated outputs remain external. No trained artifacts or benchmark result claims are included.
+Prepare only the benchmark you plan to run. The split root identifies the tasks used for training, validation and testing. ALFWorld and SpreadsheetBench also need the files those tasks refer to. Run the commands from the repository root.
 
-## Split layout and sizes
+## ALFWorld
 
-```text
-data/
-├── manifests/
-│   ├── alfworld/          # train 90, val 24, test 134 (unseen)
-│   ├── alfworld_seen/     # optional seen evaluation
-│   ├── scienceworld/      # train 60, val 18, test 149
-│   ├── scienceworld_seen/ # optional seen evaluation
-│   ├── searchqa/          # ID-only manifests: 400 / 200 / 1,400
-│   └── spreadsheetbench/  # train 80, val 40, test 280
-├── searchqa_split/        # generated materialization (ignored)
-├── spreadsheetbench/  # external workbooks (ignored)
-└── alfworld/              # optional local ALFWORLD_DATA location (ignored)
+EvoMoSkill reads the training, validation and unseen game IDs from `data/manifests/alfworld/`. The simulator reads the game files from `ALFWORLD_DATA`. Run the downloader once, or point `ALFWORLD_DATA` at an existing installation containing `json_2.1.1/` and `logic/`. [Official ALFWorld downloader](https://github.com/alfworld/alfworld/blob/master/scripts/alfworld-download)
+
+```bash
+python -m pip install -e ".[alfworld]"
+export ALFWORLD_DATA="$PWD/data/alfworld"
+alfworld-download --data-dir "$ALFWORLD_DATA"
+evomoskill-doctor --benchmark alfworld --split-dir data/manifests/alfworld
 ```
 
-Default CLI paths refer to these directories. `--split_dir` and `--unseen_split` can point to another materialization of the same manifests.
+Expect 90 training, 24 validation and 134 unseen test items. The game paths in the manifests are relative to `ALFWORLD_DATA`. The official download also provides reference trajectories beside each game.
+
+### Open one ALFWorld game
+
+To check that the simulator can start a game, open the first training item and print its initial observation. This works before you configure a model.
+
+```bash
+python - <<'PY'
+import json
+import os
+from pathlib import Path
+
+import textworld
+
+manifest = Path("data/manifests/alfworld/train/items.json")
+first_game = json.loads(manifest.read_text())[0]["gamefile"]
+game = textworld.start(str(Path(os.environ["ALFWORLD_DATA"]) / first_game))
+try:
+    print(game.reset().feedback)
+finally:
+    game.close()
+PY
+```
 
 ## SearchQA
-
-Install the data extra and materialize the included IDs:
 
 ```bash
 python -m pip install -e ".[searchqa]"
 evomoskill-materialize-searchqa --output-dir data/searchqa_split
+evomoskill-doctor --benchmark searchqa --split-dir data/searchqa_split
 ```
 
-This downloads `lucadiliello/searchqa` and writes:
+The materializer looks up each manifest ID in the source dataset and writes `train/items.json`, `val/items.json` and `test/items.json`. Each row contains an ID, question, context and accepted answers. Expect 400, 200 and 1,400 rows respectively. [SearchQA source dataset](https://huggingface.co/datasets/lucadiliello/searchqa)
 
-```text
-data/searchqa_split/{train,val,test}/items.json
-```
-
-Each item has `id`, `question`, `context`, and `answers`. To avoid a network dataset download, supply previously obtained local parquet files:
-
-```bash
-evomoskill-materialize-searchqa \
-  --local-data-dir /path/to/parquet \
-  --output-dir data/searchqa_split
-```
-
-Deterministic family labels use question text only, never gold answers. Rebuild or verify the packaged family map with:
-
-```bash
-python scripts/build_searchqa_families.py
-python scripts/build_searchqa_families.py --check
-```
-
-## ALFWorld
-
-Install the simulator and obtain the official TextWorld game data:
-
-```bash
-python -m pip install -e ".[alfworld]"
-export ALFWORLD_DATA=/path/to/alfworld
-```
-
-The directory must contain `json_2.1.1/train`, `json_2.1.1/valid_seen`, and `json_2.1.1/valid_unseen`. Manifest `gamefile` values are relative to this root. Teacher reference trajectories, when configured, are read from official sibling `traj_data.json` files.
+If you already have the source Parquet shards for train, validation and test, add `--local-data-dir /path/to/parquet` to the materializer command. To verify the packaged routing-family labels against the materialized question text, run `python scripts/build_searchqa_families.py --check`.
 
 ## ScienceWorld
 
-Install simulator and Java runtime dependencies:
-
 ```bash
 python -m pip install -e ".[scienceworld]"
+evomoskill-doctor --benchmark scienceworld --split-dir data/manifests/scienceworld
 ```
 
-Split items contain task name, variation, family, and split. The runtime creates one simulator environment per item. A compatible system Java installation also works; `jdk4py` is used when available. Training rejects exact train/validation episode overlap.
+The manifest names the task and variation to load for each episode. The simulator needs Java. The extra installs `jdk4py`, and the adapter can also use a system Java installation.
 
 ## SpreadsheetBench
 
-Obtain the external workbook payload and follow its official usage terms. Preserve this layout:
+Download the benchmark workbooks and place their `spreadsheet/` directory under `data/spreadsheetbench/`. Each task ID should have its own directory containing the input workbook and matching answer workbook. The manifest supplies the instruction, sheet and cells to score. [SpreadsheetBench dataset](https://huggingface.co/datasets/KAKA22/SpreadsheetBench) · [Upstream benchmark](https://github.com/RUCKBReasoning/SpreadsheetBench)
 
 ```text
-data/spreadsheetbench/
-└── spreadsheet/
-    └── <task-id>/
-        ├── ..._input.xlsx / ..._init.xlsx / initial.xlsx
-        └── ..._answer.xlsx / ..._golden.xlsx / golden.xlsx
+data/spreadsheetbench/spreadsheet/<task-id>/
 ```
 
-Pass another root with `--sb_data_root` or `EVOMOSKILL_SB_DATA_ROOT` when needed. Manifests retain instructions, instruction type, answer sheet, and answer positions required by the scoring adapter; workbook binaries remain external. Generated code executes locally, so use an isolated environment.
+For a different location, set `sb_data_root` in the training YAML and pass `--sb_data_root` to `evomoskill-eval`. Both point to the parent of `spreadsheet/`. The base package installs `openpyxl`. To enable optional formula recalculation, install `python -m pip install -e ".[spreadsheet]"`. Run workbook tasks in an isolated environment because the agent executes generated Python.
 
-Base installation includes `openpyxl`. Optional recalculation support is available with:
+## Check the split
 
-```bash
-python -m pip install -e ".[spreadsheet]"
-```
-
-## Train/validation/test discipline
-
-- `train`: student execution, failure attribution, candidate generation, scope updates, and paired training gates.
-- `val`: held-out candidate checks and all library selection.
-- `test`: final evaluation of the selected, unchanged library only.
-- Test tasks and answers must not be supplied to the teacher, used in routing-scope updates or optimizer memory, or used to choose a library.
-- Reduced `--limit`, `--stride`, or `--smoke` runs are pipeline checks, not benchmark outcome demonstrations.
-
-## Verify without model calls
-
-```bash
-python scripts/doctor.py --benchmark searchqa --split-dir data/searchqa_split
-python scripts/doctor.py --benchmark alfworld --split-dir data/manifests/alfworld
-python scripts/doctor.py --benchmark scienceworld --split-dir data/manifests/scienceworld
-python scripts/doctor.py --benchmark spreadsheetbench --split-dir data/manifests/spreadsheetbench
-```
-
-A successful doctor check validates installation and readable split files; it does not contact model endpoints or execute benchmark tasks.
+The doctor reads the three split files and reports their counts. For SpreadsheetBench, for example, run `evomoskill-doctor --benchmark spreadsheetbench --split-dir data/manifests/spreadsheetbench`. The first rollout is where the adapter opens a particular game or workbook. [Manifest counts and file layout](https://github.com/Irving-Feng/EvoMoSkill/blob/main/data/README.md)

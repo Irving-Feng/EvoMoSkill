@@ -1,6 +1,6 @@
 <div align="center">
 
-![A single search rule helps the agent find the apple but miss the cup. Routing to different experts lets the agent complete both tasks.](docs/figures/evomoskill-motivation.png)
+![A shared search rule helps the agent find the apple but miss the cup. With a different expert for each task, it finds both objects.](docs/figures/evomoskill-motivation.png)
 
 # EvoMoSkill
 
@@ -9,33 +9,28 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![MIT license](https://img.shields.io/badge/License-MIT-287D66)](LICENSE)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Reproduce the protocol](#reproduce-the-protocol)
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Run a benchmark](#run-a-benchmark)
 
 </div>
 
-EvoMoSkill learns **which instructions an agent should follow, and when**. Every task gets a shared skill. A router can add one expert when the task calls for a specialized procedure. The student model stays frozen. What changes during training is a library of readable Markdown skills and the descriptions that tell the router when to use them.
+EvoMoSkill learns **which instructions an agent should follow and when they apply**. Every task gets a shared skill. A router can add one specialist's procedure when the task calls for it. During training, the student model stays frozen while an optimizer uses failed attempts to revise the Markdown instructions and their routing scopes.
 
 ## Quick start
 
-Train your first library on **SearchQA**. Its text-only tasks let you try skill evolution without setting up a simulator. You need Python 3.10 or later and two OpenAI-compatible chat deployments (student and optimizer). The training and evaluation steps make model calls.
+Train your first library on **ALFWorld**. The student reads a description of a room and issues text commands to carry out a household task. The optimizer studies its attempts and edits the instructions it will receive on the next task. You need Python 3.10 or later and access to OpenAI-compatible chat services for the student and optimizer. The two roles can share an endpoint.
 
-### 1. Install and check the CLI
+### 1. Install EvoMoSkill
 
 ```bash
 git clone https://github.com/Irving-Feng/EvoMoSkill.git
 cd EvoMoSkill
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[searchqa]"
+python -m pip install -e ".[alfworld]"
 evomoskill-doctor
 ```
 
-Look for `EvoMoSkill doctor: OK`. To try the library interface before connecting a model, run this offline example. It constructs a small synthetic library and shows how shared and expert instructions fit together.
-
-```bash
-python examples/build_toy_library.py --output outputs/toy_library
-evomoskill-inspect outputs/toy_library
-```
+Look for `EvoMoSkill doctor: OK`. To explore what a library looks like before connecting models, try the [offline library example](docs/guide/installation.md#try-the-library-interface-offline).
 
 ### 2. Connect the student and optimizer
 
@@ -43,67 +38,75 @@ evomoskill-inspect outputs/toy_library
 cp .env.example .env
 ```
 
-Edit the following entries in `.env`. Use the base URL and deployment ID exposed by each service. Supply a key when the service requires authentication. The two roles may share an endpoint.
+Edit these entries in `.env`. Use each service's API base URL and model deployment ID. Fill in its API key if authentication is required.
 
-| Role | Base URL | Model ID | API key |
-| --- | --- | --- | --- |
-| Student executes tasks | `EVOMOSKILL_TARGET_BASE_URL` | `EVOMOSKILL_TARGET_MODEL` | `EVOMOSKILL_TARGET_API_KEY` |
-| Optimizer diagnoses failures, drafts edits and routes tasks | `EVOMOSKILL_OPTIMIZER_BASE_URL` | `EVOMOSKILL_OPTIMIZER_MODEL` | `EVOMOSKILL_OPTIMIZER_API_KEY` |
+```dotenv
+# Student that acts in the simulated household
+EVOMOSKILL_TARGET_BASE_URL=http://localhost:8000/v1
+EVOMOSKILL_TARGET_MODEL=your-student-model
+EVOMOSKILL_TARGET_API_KEY=
 
-### 3. Prepare the SearchQA splits
-
-```bash
-evomoskill-materialize-searchqa --output-dir data/searchqa_split
-evomoskill-doctor --benchmark searchqa --split-dir data/searchqa_split
+# Optimizer that routes tasks, diagnoses failures and drafts skill edits
+EVOMOSKILL_OPTIMIZER_BASE_URL=https://your-service.example/v1
+EVOMOSKILL_OPTIMIZER_MODEL=your-optimizer-model
+EVOMOSKILL_OPTIMIZER_API_KEY=
 ```
 
-The first command joins the repository’s split IDs to the public SearchQA questions, contexts and answers. The second should find **400 training, 200 validation and 1,400 test items**. If you already have the source Parquet shards, add `--local-data-dir /path/to/shards` to the first command.
-
-### 4. Evolve a library and inspect it
+### 3. Download the games and check the split
 
 ```bash
-evomoskill-train --config configs/quickstart/searchqa.yaml \
-  --split_dir data/searchqa_split --out_root outputs/searchqa-first \
+export ALFWORLD_DATA="$PWD/data/alfworld"
+alfworld-download --data-dir "$ALFWORLD_DATA"
+evomoskill-doctor --benchmark alfworld --split-dir data/manifests/alfworld
+```
+
+The download supplies the games. The manifest selects **90 training, 24 validation and 134 unseen test games**. If you already have the data, point `ALFWORLD_DATA` at the directory containing `json_2.1.1/` and `logic/` and skip the download. The doctor reports split counts. To check the simulator before making model calls, [open one game](docs/guide/data.md#open-one-alfworld-game).
+
+### 4. Evolve a library and read its instructions
+
+```bash
+evomoskill-train --config configs/paper/alfworld.yaml \
+  --split_dir data/manifests/alfworld --out_root outputs/alfworld-first \
   --smoke --num_epochs 1
-evomoskill-inspect outputs/searchqa-first
+evomoskill-inspect outputs/alfworld-first
 ```
 
-Use a fresh output directory for a cold start. The trainer runs the student on training questions, diagnoses failures and tests proposed edits. Open `outputs/searchqa-first/shared.md` to read the shared skill. Accepted experts appear under `routed/`, with their scopes in `route_cards.json`. A short run can finish with zero accepted experts. The directory containing `library.json` is the library you can reload.
+Choose a new output directory for each independent run. This command limits training to one epoch and at most 24 training games. Open `outputs/alfworld-first/shared.md` to read the instructions available in every game. For each active expert, `route_cards.json` describes when to use it, and `routed/<id>.md` contains its procedure. If the inspector reports zero active experts, the agent uses the shared skill alone.
 
 ## How it works
 
 ![EvoMoSkill framework showing task routing, credit assignment, paired evaluation, optimizer memory and the expert lifecycle](docs/figures/evomoskill-overview.png)
 
-A failed task can expose a missing step in an expert or a suitable expert that the router never selected. **Credit-Assigned Gradient Descent (CreAGD)** uses the execution trace to decide where an edit belongs.
+A poor answer can have different causes. The student might follow the right expert and miss a step, or it might follow an expert whose procedure belongs to a different task. **Credit-Assigned Gradient Descent (CreAGD)** uses the trajectory and active instructions to decide which edit to try.
 
-1. **Assign feedback.** The optimizer examines the task, trajectory and active instructions. It identifies a shared rule, an expert procedure or a routing scope that could explain the failure.
-2. **Draft a targeted edit.** It can revise a rule, propose an expert for an uncovered family or adjust when an existing expert applies. Earlier drafts and their outcomes guide later proposals.
-3. **Compare on the affected tasks.** The candidate and current library face the same tasks. Shared edits have a wider evaluation scope than family-specific edits. Repeated comparisons, regression checks and held-out validation guide acceptance.
+1. **Locate the failure.** Assign feedback to the shared instructions, an expert's procedure or its routing scope.
+2. **Propose a change.** Repair the relevant text, narrow or expand a scope, or draft a new expert for an uncovered family.
+3. **Test the change.** Run the current and proposed instructions on the same affected tasks. Check gains and regressions across repeated trials and on validation tasks before accepting a revision.
 
-[Read the method and protocol settings →](docs/METHOD.md)
+[Method and protocol settings](docs/METHOD.md)
 
-## Reproduce the protocol
+## Run a benchmark
 
-For a full SearchQA run, use the paper configuration and a new directory. Use validation to select the library before evaluating on the test split.
+For a full ALFWorld run, use the same prepared games and a fresh directory. The paper configuration trains for six epochs. Select the library using validation games, then evaluate it on the unseen test games.
 
 ```bash
-evomoskill-train --config configs/paper/searchqa.yaml \
-  --split_dir data/searchqa_split --out_root outputs/searchqa-full
+evomoskill-train --config configs/paper/alfworld.yaml \
+  --split_dir data/manifests/alfworld --out_root outputs/alfworld-full
 
-evomoskill-eval --bench searchqa --lib_dir outputs/searchqa-full \
-  --load_run_config --unseen_split data/searchqa_split \
-  --out_root outputs/searchqa-eval --max_steps 1 --max_tokens 16384
+evomoskill-eval --bench alfworld --lib_dir outputs/alfworld-full \
+  --load_run_config --unseen_split data/manifests/alfworld \
+  --out_root outputs/alfworld-eval --max_steps 50 --max_tokens 16384
 ```
 
-The default single-trial evaluation writes `outputs/searchqa-eval/eval_summary.json`. Store each run under `outputs/` to keep generated skills, trajectories and metrics local.
+Read `outputs/alfworld-eval/eval_summary.json` for the single-trial task success rate. [Training and evaluation guide](docs/REPRODUCTION.md)
 
-| Run another benchmark | What to prepare |
+| Benchmark | What to prepare |
 | --- | --- |
-| [ALFWorld](configs/paper/alfworld.yaml) | The simulator and official game files |
-| [ScienceWorld](configs/paper/scienceworld.yaml) | The simulator and a Java runtime |
-| [SpreadsheetBench](configs/paper/spreadsheetbench.yaml) | The benchmark workbooks and an isolated environment for generated Python |
-| [SkillLearnBench](benchmarks/SkillLearnBench/README.md) | Docker and the external task payload, using the separate integration |
+| [SearchQA](docs/REPRODUCTION.md#use-searchqa-for-text-only-tasks) | Questions, contexts and accepted answers from the public dataset |
+| [ScienceWorld](docs/guide/data.md#scienceworld) | Simulator and Java runtime |
+| [SpreadsheetBench](docs/guide/data.md#spreadsheetbench) | Workbooks and an isolated environment for generated Python |
+| [SkillLearnBench](benchmarks/SkillLearnBench/README.md) | Docker, task files and the benchmark's student and teacher services |
 
-[Data preparation](docs/guide/data.md) · [Training and evaluation](docs/REPRODUCTION.md) · [Library format](docs/guide/library.md) · [CLI reference](docs/reference/cli.md)
+[Library format](docs/guide/library.md) · [CLI reference](docs/reference/cli.md) · [Environment variables](docs/reference/environment.md)
 
-EvoMoSkill is released under the [MIT License](LICENSE). The vendored SkillOpt runtime retains its [Microsoft MIT license](skillopt/LICENSE). Third-party attribution is listed in [NOTICE](NOTICE).
+EvoMoSkill uses the [MIT License](LICENSE). The vendored SkillOpt runtime retains its [Microsoft MIT license](skillopt/LICENSE). See [NOTICE](NOTICE) for attribution.

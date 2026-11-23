@@ -1,4 +1,4 @@
-# Reduced pipeline smoke configuration; NOT a paper-performance reproduction.
+# One-epoch SearchQA configuration for the quick start.
 bench: searchqa
 target_model: qwen3-32b
 optimizer_model: gpt-5.6-sol
