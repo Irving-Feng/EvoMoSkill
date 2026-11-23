@@ -1,7 +1,5 @@
 <div align="center">
 
-![A shared search rule helps the agent find the apple but miss the cup. With a different expert for each task, it finds both objects.](docs/figures/evomoskill-motivation.png)
-
 # EvoMoSkill
 
 **Evolving a Mixture-of-Skills for LLM Agents**
@@ -14,6 +12,8 @@
 </div>
 
 EvoMoSkill learns **which instructions an agent should follow and when they apply**. Every task gets a shared skill. A router can add one specialist's procedure when the task calls for it. During training, the student model stays frozen while an optimizer uses failed attempts to revise the Markdown instructions and their routing scopes.
+
+![The single search rule finds the apple but misses the cup. For each task, ⊕ joins the shared skill with the selected expert's instructions, helping the agent find both objects.](docs/figures/evomoskill-motivation.png)
 
 ## Quick start
 
