@@ -120,6 +120,13 @@ class Router:
                 vf = self._vacuum_fallback(goal, library, cfg)
                 if vf is not None:
                     rid, source = vf, "vacuum_fallback"
+        if rid is not None and not any(r.id == rid for r in library.active):
+            # Stale caches and assignments must never revive dormant experts.
+            rid = None
+            source = "invalid_route"
+            if not self.read_only:
+                with self._state_lock:
+                    library.router_cache.pop(key, None)
         with self._state_lock:
             if rid and not self.read_only:
                 r = library.by_id(rid)
@@ -271,7 +278,10 @@ class Router:
                             conf = 1.0
                         if conf < min_conf:
                             return None, "llm_abstain"
-                    return rid, "llm"
+                    if library is not None and any(
+                            r.id == rid for r in library.active):
+                        return rid, "llm"
+                    return self._lexical(goal, library), "llm_error_fallback"
 
 
 

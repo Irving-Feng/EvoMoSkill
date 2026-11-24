@@ -7,6 +7,8 @@ import os
 import sys
 import types
 
+import pytest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 if ROOT not in sys.path:
@@ -119,8 +121,9 @@ def test_bench_default_alfworld():
     assert bench_mod.env_word() == "ALFWorld"
     bench_mod.set_bench("scienceworld")
     assert bench_mod.is_scienceworld() and bench_mod.env_word() == "ScienceWorld"
-    bench_mod.set_bench("garbage")
-    assert bench_mod.get_bench() == "garbage"  # unknown passes through
+    with pytest.raises(ValueError, match="unsupported benchmark"):
+        bench_mod.set_bench("garbage")
+    assert bench_mod.get_bench() == "scienceworld"
     bench_mod.set_bench("")
     assert bench_mod.get_bench() == "alfworld"  # empty resets to default
     bench_mod.set_bench("alfworld")

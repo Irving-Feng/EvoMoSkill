@@ -2,11 +2,18 @@
 from __future__ import annotations
 
 _BENCH = "alfworld"
+SUPPORTED_BENCHES = frozenset({
+    "alfworld", "scienceworld", "searchqa", "spreadsheetbench",
+})
 
 
 def set_bench(bench: str) -> None:
     global _BENCH
-    _BENCH = str(bench or "alfworld").strip().lower() or "alfworld"
+    name = str(bench or "alfworld").strip().lower() or "alfworld"
+    if name not in SUPPORTED_BENCHES:
+        supported = ", ".join(sorted(SUPPORTED_BENCHES))
+        raise ValueError(f"unsupported benchmark {name!r}; choose from: {supported}")
+    _BENCH = name
 
 
 def get_bench() -> str:

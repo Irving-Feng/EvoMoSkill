@@ -58,6 +58,42 @@ def _tree_hashes(path: Path) -> dict[str, str]:
     }
 
 
+@pytest.mark.parametrize("invalid_id", ["missing", "r002"])
+def test_llm_router_rejects_unknown_and_dormant_experts(
+        tmp_path, monkeypatch, invalid_id):
+    library = _one_expert_library(tmp_path / "lib")
+    library.dormant.append(RoutedSkill(
+        id="r002", content="RETIRED", route_card="retired", status="retired"))
+    cfg = _config(tmp_path, router_mode="llm", router_cache=True,
+                  transform_adjective_guard=False, vacuum_fallback=False)
+    monkeypatch.setattr(
+        "evomoskill.router.chat_optimizer",
+        lambda **kwargs: (f'{{"routed_id": "{invalid_id}"}}', {}))
+    entries = []
+    routed_id = Router(cfg).route_top1(
+        "unrelated goal", library, log_entry=entries)
+    assert routed_id is None
+    assert entries == [{
+        "task_id": "", "goal": "unrelated goal", "gt_task_type": "",
+        "routed_id": None, "source": "llm_error_fallback"}]
+    assert library.router_cache == {}
+
+
+def test_router_never_resurrects_dormant_expert_from_stale_cache(tmp_path):
+    library = _one_expert_library(tmp_path / "lib")
+    library.dormant.append(RoutedSkill(
+        id="r002", content="RETIRED", route_card="retired", status="retired"))
+    library.router_cache["unrelated goal"] = "r002"
+    cfg = _config(tmp_path, router_cache=True, transform_adjective_guard=False,
+                  vacuum_fallback=False)
+    entries = []
+    routed_id = Router(cfg).route_top1(
+        "unrelated goal", library, log_entry=entries)
+    assert routed_id is None
+    assert entries[0]["source"] == "invalid_route"
+    assert library.router_cache == {}
+
+
 def test_failed_epoch_rolls_back_and_retries(tmp_path, monkeypatch):
     cfg = _config(tmp_path)
     trainer = EvoMoSkillTrainer(cfg, [], [])

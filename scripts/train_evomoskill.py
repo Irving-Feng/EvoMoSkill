@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from evomoskill.bench import SUPPORTED_BENCHES
 from evomoskill.data_integrity import assert_disjoint_splits, load_items
 from evomoskill.release import checkout_root, release_root
 
@@ -80,9 +81,9 @@ def main() -> int:
     ap.add_argument("--q_channels", type=int, default=0)
     ap.add_argument("--teacher_mode", default="")
     ap.add_argument("--router_mode", default="")
-    ap.add_argument("--bench", default="",
-                    help="alfworld (default) | scienceworld — selects split "
-                         "defaults, rollout backend, and prompt variants")
+    ap.add_argument("--bench", default="", choices=sorted(SUPPORTED_BENCHES),
+                    help="Benchmark adapter, split defaults, and prompt variants "
+                         "(default: alfworld)")
     args = ap.parse_args()
 
     skillopt_dir = os.path.abspath(args.skillopt_dir)
