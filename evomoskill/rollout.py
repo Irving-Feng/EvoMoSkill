@@ -1033,12 +1033,32 @@ def run_alfworld_batch_with_chatfn(
 
 
 
+def _resolve_alfworld_gamefile(gamefile) -> str:
+    path = os.path.expanduser(str(gamefile))
+    if not os.path.isabs(path):
+        data_root = os.environ.get("ALFWORLD_DATA", "")
+        if not data_root:
+            raise RuntimeError(
+                "ALFWORLD_DATA must be set when split manifests use relative gamefiles")
+        path = os.path.join(os.path.expanduser(data_root), path)
+    return os.path.realpath(path)
+
+
 def rollout_on_env(env_manager, items, *, library, router, cfg, out_dir,
                    inject_skill: bool = True, role: str = "student",
                    subset_gamefiles: "list[str] | None" = None,
                    temperature: float | None = None,
                    library_overrides: "dict[str, Any] | None" = None):
     """Implementation of rollout on env."""
+    is_alfworld = getattr(cfg, "bench", "alfworld") == "alfworld"
+
+    def _gamefile_key(gamefile) -> str:
+        if is_alfworld:
+            return _resolve_alfworld_gamefile(gamefile)
+        return os.path.realpath(str(gamefile))
+
+    if is_alfworld and subset_gamefiles is not None:
+        subset_gamefiles = [_resolve_alfworld_gamefile(g) for g in subset_gamefiles]
     if subset_gamefiles is not None and os.environ.get("EVOMOSKILL_SUBSET_FORCE"):
 
 
@@ -1060,8 +1080,8 @@ def rollout_on_env(env_manager, items, *, library, router, cfg, out_dir,
                 _env_slots = None
         if (_env_slots is not None and len(subset_gamefiles) == _env_slots
                 and len(subset_gamefiles) == len(items)
-                and {os.path.realpath(str(it.get("gamefile"))) for it in items}
-                    == {os.path.realpath(str(g)) for g in subset_gamefiles}):
+                and {_gamefile_key(it.get("gamefile")) for it in items}
+                    == {_gamefile_key(g) for g in subset_gamefiles}):
 
 
 
@@ -1077,11 +1097,11 @@ def rollout_on_env(env_manager, items, *, library, router, cfg, out_dir,
         for it in items:
             _ov = _id2lib.get(str(it.get("id")))
             if _ov is not None:
-                ov_by_gamefile[os.path.realpath(str(it.get("gamefile")))] = _ov
+                ov_by_gamefile[_gamefile_key(it.get("gamefile"))] = _ov
 
     def _lib_for(meta: dict):
         if ov_by_gamefile:
-            _ov = ov_by_gamefile.get(os.path.realpath(str(meta.get("gamefile"))))
+            _ov = ov_by_gamefile.get(_gamefile_key(meta.get("gamefile")))
             if _ov is not None:
                 return _ov
         return library
@@ -1191,7 +1211,7 @@ def rollout_on_env(env_manager, items, *, library, router, cfg, out_dir,
         return res
 
     if subset_gamefiles is not None:
-        wanted = [os.path.realpath(str(g)) for g in subset_gamefiles]
+        wanted = [_gamefile_key(g) for g in subset_gamefiles]
 
 
         res = _run_alfworld_batch_subset(
@@ -1205,7 +1225,7 @@ def rollout_on_env(env_manager, items, *, library, router, cfg, out_dir,
         by_gf = {os.path.realpath(str(r.get("gamefile"))): r for r in res}
         out = []
         for it, g in zip(items, subset_gamefiles):
-            hit = by_gf.get(os.path.realpath(str(g)))
+            hit = by_gf.get(_gamefile_key(g))
             if hit is None:
                 raise RuntimeError(
                     f"rollout_on_env(subset): no result for gamefile {g}")
@@ -1456,16 +1476,8 @@ def build_env_for_items(items: list[dict], chunk_size: int, seed: int,
     if is_spreadsheetbench():
 
         return SWEnvPlaceholder(items[:chunk_size])
-    gamefiles = [str(it["gamefile"]) for it in items[:chunk_size]]
-    data_root = os.environ.get("ALFWORLD_DATA", "")
-    resolved = []
-    for gamefile in gamefiles:
-        if not os.path.isabs(gamefile):
-            if not data_root:
-                raise RuntimeError("ALFWORLD_DATA must be set when split manifests use relative gamefiles")
-            gamefile = os.path.join(data_root, gamefile)
-        resolved.append(os.path.abspath(gamefile))
-    gamefiles = resolved
+    gamefiles = [_resolve_alfworld_gamefile(it["gamefile"])
+                 for it in items[:chunk_size]]
     eval_dataset = _eval_dataset_for(gamefiles[0]) if gamefiles else "eval_out_of_distribution"
     is_train = "/train/" in (gamefiles[0] if gamefiles else "")
     return build_alfworld_env(

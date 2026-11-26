@@ -268,6 +268,19 @@ def test_config_yaml_loads():
     assert cfg.v15_violation_scan is False
     assert abs(cfg.v13_evaltemp - 0.1) < 1e-9
     assert cfg.max_api_workers == 24
+    for name in (
+            "qa_boundary_attribution", "qa_goldform_brief", "qa_hardcode_lint",
+            "qa_hardcode_lint_v2", "qa_success_mining", "qa_margin_gate",
+            "qa_paired_flip_gate", "qa_family_scoped_gate",
+            "qa_shared_pool_from_val", "qa_precedents", "qa_precedents_f4_mine",
+            "qa_family_pool_from_val", "qa_screen_playoff", "qa_flip_ratio_fuse",
+            "qa_library_cleanse", "qa_cleanse_drop_mode", "qa_val_guard",
+            "qa_rule_audit", "qa_form_precedents"):
+        assert getattr(cfg, name) is True, name
+    assert cfg.qa_precedents_max_per_family == 5
+    assert cfg.qa_precedents_max_attempts == 5
+    assert cfg.qa_slot_first is False
+    assert cfg.qa_output_checklist is False
     # kmax_bound must not clip kmax for train400
     assert cfg.kmax_bound(400) == 6
 

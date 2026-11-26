@@ -271,3 +271,28 @@ no_card_families:
 - qa_other
 hygiene_steal_adjudicate: true
 screen_mix_failures: 0.5
+
+# SearchQA attribution, paired gates, runtime precedent mining, and validation guards.
+qa_boundary_attribution: true
+qa_goldform_brief: true
+qa_hardcode_lint: true
+qa_hardcode_lint_v2: true
+qa_success_mining: true
+qa_margin_gate: true
+qa_paired_flip_gate: true
+qa_family_scoped_gate: true
+qa_shared_pool_from_val: true
+qa_precedents: true
+qa_precedents_f4_mine: true
+qa_precedents_max_per_family: 5
+qa_precedents_max_attempts: 5
+qa_family_pool_from_val: true
+qa_screen_playoff: true
+qa_flip_ratio_fuse: true
+qa_library_cleanse: true
+qa_cleanse_drop_mode: true
+qa_val_guard: true
+qa_rule_audit: true
+qa_form_precedents: true
+qa_slot_first: false
+qa_output_checklist: false

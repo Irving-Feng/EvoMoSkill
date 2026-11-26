@@ -1177,6 +1177,41 @@ def test_alfworld_result_ids_match_slots_and_are_unique():
             Env(), ["one", "two"], result_ids=["same", "same"], out_dir="")
 
 
+def test_alfworld_subset_resolves_manifest_paths_and_library_overrides(
+        tmp_path, monkeypatch):
+    from evomoskill import rollout
+
+    data_root = tmp_path / "alfworld-data"
+    relative = "json_2.1.1/train/task/trial/game.tw-pddl"
+    resolved = str(data_root / relative)
+    monkeypatch.setenv("ALFWORLD_DATA", str(data_root))
+    monkeypatch.delenv("EVOMOSKILL_SUBSET_FORCE", raising=False)
+    cfg = _config(tmp_path, bench="alfworld")
+    base = SkillLibrary(str(tmp_path / "base"), kmax=1)
+    base.shared.content = "base"
+    override = SkillLibrary(str(tmp_path / "override"), kmax=1)
+    override.shared.content = "override"
+    item = {"id": "episode", "gamefile": relative,
+            "task_description": "put the mug away"}
+    seen = {}
+
+    def fake_subset(env, wanted, *, skill_fn, **kwargs):
+        seen["wanted"] = wanted
+        seen["context"] = skill_fn({
+            "gamefile": wanted[0], "task_description": item["task_description"],
+            "task_type": "pick_and_place_simple"})
+        return [{"id": "episode", "gamefile": wanted[0]}]
+
+    monkeypatch.setattr(rollout, "_run_alfworld_batch_subset", fake_subset)
+    result = rollout.rollout_on_env(
+        object(), [item], library=base, router=Router(cfg, read_only=True), cfg=cfg,
+        out_dir=str(tmp_path / "predictions"), subset_gamefiles=[relative],
+        library_overrides={"episode": override})
+
+    assert seen == {"wanted": [resolved], "context": "override"}
+    assert result[0]["gamefile"] == resolved
+
+
 def test_fresh_gate_rollout_preserves_explicit_temperature(monkeypatch):
     from evomoskill.gate import _run_fresh_env
     calls = []
