@@ -58,14 +58,17 @@ def test_explicit_cli_values_override_saved_run_config(tmp_path):
     path = tmp_path / "config.json"
     path.write_text(json.dumps({"seed": 10, "max_steps": 20,
                                 "target_max_tokens": 300, "history_length": 4,
-                                "target_model": "saved"}))
+                                "target_model": "saved",
+                                "target_base_url": "https://saved.example/v1"}))
     cfg = EvoMoSkillConfig()
     EVAL._apply_run_config_router_subset(cfg, path)
     EVAL._apply_explicit_cli_overrides(cfg, SimpleNamespace(
         seed=99, max_steps=2, max_tokens=111, history_length=1,
-        target_model="explicit"))
+        target_model="explicit",
+        target_base_url="https://explicit.example/v1"))
     assert (cfg.seed, cfg.max_steps, cfg.target_max_tokens) == (99, 2, 111)
     assert cfg.history_length == 1 and cfg.target_model == "explicit"
+    assert cfg.target_base_url == "https://explicit.example/v1"
 
 
 def test_attempt_route_binding_ignores_failed_retry_and_rejects_conflicts():
@@ -99,7 +102,8 @@ def test_no_skill_oracle_and_qa_section_diagnostics_are_distinct():
     assert section[0]["section_id"] == "qa_family"
 
 
-def _run_offline_searchqa(tmp_path, monkeypatch, *, run_config=None):
+def _run_offline_searchqa(tmp_path, monkeypatch, *, run_config=None,
+                          extra_argv=()):
     from evomoskill.library import SkillLibrary
     library_dir = tmp_path / "library"
     library = SkillLibrary(str(library_dir), kmax=2)
@@ -134,7 +138,7 @@ def _run_offline_searchqa(tmp_path, monkeypatch, *, run_config=None):
                         fake_rollout)
     argv = ["eval", "--bench", "searchqa", "--lib_dir", str(library_dir),
             "--out_root", str(tmp_path / "output"), "--unseen_split", str(split),
-            "--workers", "1"]
+            "--workers", "1", *extra_argv]
     if run_config is not None:
         argv.append("--load_run_config")
     monkeypatch.setattr(sys, "argv", argv)
@@ -154,6 +158,32 @@ def test_environment_backend_and_eval_router_override_survive(tmp_path, monkeypa
     assert configured[0]["target_enable_thinking"] is True
     assert configured[0]["target_max_tokens"] == "222"
     assert deployments == ["evaluation-router"]
+
+
+def test_explicit_optimizer_url_overrides_empty_saved_run_config(
+    tmp_path, monkeypatch
+):
+    monkeypatch.delenv("OPTIMIZER_QWEN_CHAT_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.setenv("EVOMOSKILL_OPTIMIZER_BASE_URL",
+                       "https://evaluation-router.example/v1")
+    monkeypatch.setenv("EVOMOSKILL_EVAL_ROUTER_MODEL", "evaluation-router")
+    configured, deployments = _run_offline_searchqa(
+        tmp_path, monkeypatch,
+        run_config={"optimizer_base_url": "",
+                    "optimizer_model": "training-router"})
+    assert configured[0]["optimizer_base_url"] == (
+        "https://evaluation-router.example/v1")
+    assert deployments == ["evaluation-router"]
+
+
+def test_explicit_student_url_overrides_saved_run_config(tmp_path, monkeypatch):
+    configured, _ = _run_offline_searchqa(
+        tmp_path, monkeypatch,
+        run_config={"target_base_url": "https://saved-student.example/v1"},
+        extra_argv=["--target_base_url", "https://explicit-student.example/v1"])
+    assert configured[0]["target_base_url"] == (
+        "https://explicit-student.example/v1")
 
 
 def test_run_config_restores_data_roots_but_not_eval_router_override(

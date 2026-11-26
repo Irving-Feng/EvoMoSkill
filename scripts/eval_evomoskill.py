@@ -149,6 +149,7 @@ def _apply_run_config_router_subset(cfg, path: str | os.PathLike[str]) -> list[s
 
 def _apply_explicit_cli_overrides(cfg, args) -> None:
     for argument, field in (("target_model", "target_model"),
+                            ("target_base_url", "target_base_url"),
                             ("max_tokens", "target_max_tokens"),
                             ("max_steps", "max_steps"), ("seed", "seed"),
                             ("history_length", "history_length")):
@@ -349,6 +350,8 @@ def main() -> int:
                          "Values above one write trial summaries and per-task win counts; "
                          "one trial writes only eval_summary.json.")
     ap.add_argument("--target_model", default=None)
+    ap.add_argument("--target_base_url", default=None,
+                    help="Explicit student endpoint; overrides a loaded run config.")
     ap.add_argument("--bench", default="alfworld",
                     choices=["alfworld", "scienceworld", "searchqa",
                              "spreadsheetbench"],
@@ -423,6 +426,10 @@ def main() -> int:
 
     target_temperature_raw = os.environ.get("TARGET_QWEN_CHAT_TEMPERATURE")
     optimizer_temperature_raw = os.environ.get("OPTIMIZER_QWEN_CHAT_TEMPERATURE")
+    explicit_optimizer_base_url = (
+        os.environ.get("OPTIMIZER_QWEN_CHAT_BASE_URL")
+        or os.environ.get("EVOMOSKILL_OPTIMIZER_BASE_URL")
+        or os.environ.get("OPENAI_BASE_URL") or "")
     cfg = EvoMoSkillConfig(
         skillopt_dir=args.skillopt_dir,
         target_model=(args.target_model
@@ -433,9 +440,7 @@ def main() -> int:
         target_base_url=(os.environ.get("TARGET_QWEN_CHAT_BASE_URL")
                          or os.environ.get("EVOMOSKILL_TARGET_BASE_URL")
                          or "http://localhost:8000/v1"),
-        optimizer_base_url=(os.environ.get("OPTIMIZER_QWEN_CHAT_BASE_URL")
-                            or os.environ.get("EVOMOSKILL_OPTIMIZER_BASE_URL")
-                            or os.environ.get("OPENAI_BASE_URL") or ""),
+        optimizer_base_url=explicit_optimizer_base_url,
         workers=args.workers, max_api_workers=args.workers,
         target_max_tokens=(args.max_tokens or int(os.environ.get(
             "TARGET_QWEN_CHAT_MAX_TOKENS", "16384"))),
@@ -464,6 +469,11 @@ def main() -> int:
         )
         print(f"  [eval] loaded run config inference/router subset: "
               f"{', '.join(_applied) or '(none)'}", flush=True)
+    # An explicit endpoint belongs to the evaluation router override. In
+    # particular, an empty saved endpoint must not silently restore the
+    # backend's localhost default when the documented generic env var is used.
+    if explicit_optimizer_base_url:
+        cfg.optimizer_base_url = explicit_optimizer_base_url
     # Explicit command-line values have the highest precedence.
     _apply_explicit_cli_overrides(cfg, args)
     _EVAL_ROUTER_MODEL = (os.environ.get("EVOMOSKILL_EVAL_ROUTER_MODEL")
