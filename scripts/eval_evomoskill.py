@@ -28,7 +28,8 @@ def _load_items(split_dir: str) -> list[dict]:
         fam_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "evomoskill", "data",
                                 "searchqa_family_map.json")
-        fam_map = json.load(open(fam_path))
+        with open(fam_path, encoding="utf-8") as f:
+            fam_map = json.load(f)
         for it in items:
             it.setdefault("gamefile", str(it.get("id") or ""))
             it["task_description"] = str(it.get("question") or "")

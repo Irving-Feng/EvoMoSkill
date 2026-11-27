@@ -1212,6 +1212,161 @@ def test_alfworld_subset_resolves_manifest_paths_and_library_overrides(
     assert result[0]["gamefile"] == resolved
 
 
+def test_router_uses_effective_confidence_and_temperature_overrides(
+        tmp_path, monkeypatch):
+    library = _one_expert_library(tmp_path / "lib")
+    base = _config(tmp_path, router_mode="llm", router_cache=True,
+                   router_min_confidence=0.0, router_allow_abstain=False,
+                   router_temperature=0.7, transform_adjective_guard=False,
+                   vacuum_fallback=False)
+    override = _config(tmp_path, router_mode="llm", router_cache=False,
+                       router_min_confidence=0.9, router_allow_abstain=True,
+                       router_temperature=0.0, transform_adjective_guard=False,
+                       vacuum_fallback=False)
+    calls = []
+
+    def chat(**kwargs):
+        calls.append(kwargs)
+        return '{"routed_id": "r001", "confidence": 0.5}', {}
+
+    monkeypatch.setattr("evomoskill.router.chat_optimizer", chat)
+    entries = []
+    routed_id = Router(base).route_top1(
+        "unrelated goal", library, override, log_entry=entries)
+    assert routed_id is None
+    assert entries[0]["source"] == "llm_abstain"
+    assert calls[0]["temperature"] == 0.0
+    assert '"confidence"' in calls[0]["user"]
+
+
+def test_router_confidence_override_does_not_reuse_unqualified_cache(
+        tmp_path, monkeypatch):
+    library = _one_expert_library(tmp_path / "lib")
+    library.routed[0].signature_keywords = ["unrelated"]
+    base = _config(
+        tmp_path, router_mode="llm", router_cache=True,
+        router_min_confidence=0.0, router_allow_abstain=False,
+        transform_adjective_guard=False, vacuum_fallback=False)
+    override = _config(
+        tmp_path, router_mode="llm", router_cache=True,
+        router_min_confidence=0.9, router_temperature=0.0,
+        transform_adjective_guard=False, vacuum_fallback=False)
+    calls = []
+
+    def chat(**kwargs):
+        calls.append(kwargs)
+        return '{"routed_id": "r001", "confidence": 0.5}', {}
+
+    monkeypatch.setattr("evomoskill.router.chat_optimizer", chat)
+    router = Router(base)
+    assert router.route_top1("unrelated goal", library, base) == "r001"
+    entries = []
+    assert router.route_top1(
+        "unrelated goal", library, override, log_entry=entries) is None
+    assert entries[0]["source"] == "llm_abstain"
+    assert len(calls) == 2
+    assert calls[-1]["temperature"] == 0.0
+
+    entries = []
+    assert router.route_top1(
+        "unrelated goal", library, base, log_entry=entries) == "r001"
+    assert entries[0]["source"] == "cache"
+    assert len(calls) == 2
+
+
+def test_router_uses_effective_abstention_override(tmp_path, monkeypatch):
+    library = _one_expert_library(tmp_path / "lib")
+    library.routed[0].signature_keywords = ["unrelated"]
+    base = _config(tmp_path, router_mode="llm", router_cache=True,
+                   router_allow_abstain=False, transform_adjective_guard=False,
+                   vacuum_fallback=False)
+    override = _config(tmp_path, router_mode="llm", router_cache=False,
+                       router_allow_abstain=True, transform_adjective_guard=False,
+                       vacuum_fallback=False)
+    monkeypatch.setattr(
+        "evomoskill.router.chat_optimizer",
+        lambda **kwargs: ('{"routed_id": "none"}', {}))
+    entries = []
+    routed_id = Router(base).route_top1(
+        "unrelated goal", library, override, log_entry=entries)
+    assert routed_id is None
+    assert entries[0]["source"] == "llm_none"
+
+
+def test_shared_op_without_mining_has_empty_teacher_cache(tmp_path, monkeypatch):
+    from evomoskill import aggregator, sampler
+
+    cfg = _config(tmp_path, v10_teacher_signal=True,
+                  teacher_trajectory_mining=False, v10_anchor_digest=False)
+    trainer = EvoMoSkillTrainer.__new__(EvoMoSkillTrainer)
+    trainer.cfg = cfg
+    trainer.library = SkillLibrary(str(tmp_path / "lib"), kmax=1)
+    trainer.train_items = [{"id": "train-1", "task_description": "synthetic"}]
+    trainer.val_items = []
+    trainer.memory = object()
+    monkeypatch.setattr(trainer, "_v5_exclude_ids", lambda: set())
+    monkeypatch.setattr(sampler, "global_rotating_set",
+                        lambda items, *args, **kwargs: list(items))
+    monkeypatch.setattr(trainer, "_v5_measure_arm", lambda *args, **kwargs: [])
+    monkeypatch.setattr(trainer, "_v5_stable_failures", lambda trials: [])
+    monkeypatch.setattr(aggregator, "v5_shared_brief", lambda **kwargs: {})
+    monkeypatch.setattr(trainer, "_teach_preflight", lambda *args: True)
+    monkeypatch.setattr(trainer, "_record_detox", lambda *args: None)
+    monkeypatch.setattr(
+        trainer, "_teach_with_lane_recovery",
+        lambda *args, **kwargs: {"shared": {}, "_stats": {}})
+    rec = {}
+    assert trainer._v5_shared_op(1, str(tmp_path / "epoch"), rec,
+                                 env_override=object()) is False
+    assert rec["traj_pair_rate"]["shared"]["cache"] == 0
+    assert rec["v5_shared"].startswith("teach_empty")
+
+
+def test_alfworld_zero_step_batch_returns_without_model_calls():
+    from evomoskill.rollout import run_alfworld_batch_with_chatfn
+
+    class Env:
+        def reset(self, _):
+            return ({"text": ["observation"],
+                     "anchor": ["Your task is to: examine the mug"]},
+                    [{"extra.gamefile": "look_at_obj_in_light/game.tw-pddl"}])
+
+        def step(self, actions):
+            raise AssertionError("zero-step rollout must not step the environment")
+
+    def chat(**kwargs):
+        raise AssertionError("zero-step rollout must not call the model")
+
+    def skill_fn(_):
+        raise AssertionError("zero-step rollout must not evaluate skills")
+
+    results = run_alfworld_batch_with_chatfn(
+        Env(), result_ids=["episode"], max_steps=0, chat_fn=chat,
+        skill_fn=skill_fn, out_root="")
+    assert len(results) == 1
+    assert results[0]["id"] == "episode"
+    assert results[0]["hard"] == 0
+    assert results[0]["n_turns"] == 0
+    assert results[0]["fail_reason"] == "Timeout after 0 steps"
+
+
+def test_alfworld_empty_batch_returns_without_model_calls():
+    from evomoskill.rollout import run_alfworld_batch_with_chatfn
+
+    class Env:
+        def reset(self, _):
+            return {"text": [], "anchor": []}, []
+
+        def step(self, actions):
+            raise AssertionError("empty rollout must not step the environment")
+
+    def chat(**kwargs):
+        raise AssertionError("empty rollout must not call the model")
+
+    assert run_alfworld_batch_with_chatfn(
+        Env(), max_steps=1, chat_fn=chat, out_root="") == []
+
+
 def test_fresh_gate_rollout_preserves_explicit_temperature(monkeypatch):
     from evomoskill.gate import _run_fresh_env
     calls = []

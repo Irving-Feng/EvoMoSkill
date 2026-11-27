@@ -5,6 +5,7 @@ Implements §3 (library structure), §7.1 (empty init), §8 (lineage / retire),
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -47,6 +48,15 @@ def atomic_write_json(path: str, payload: Any) -> None:
     """Atomically publish deterministic, human-readable JSON."""
     _atomic_write_text(path, json.dumps(
         payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+
+def _detox_context(text: str, enabled: bool) -> str:
+    """Remove generation scaffolding before injecting a skill into a prompt."""
+    if enabled:
+        from .teacher import detox_skill_body, has_format_markers
+        if has_format_markers(text):
+            text, _n = detox_skill_body(text)
+    return text
 
 
 @dataclass
@@ -491,9 +501,8 @@ class SkillLibrary:
                 lib.precedents = {}
         return lib
 
-
     def context_for(self, routed_id: str | None) -> str:
-        """Implementation of context for."""
+        """Return shared guidance followed by the selected expert body."""
         parts = []
         if self.shared.content.strip():
             parts.append(self.shared.content.strip())
@@ -502,14 +511,10 @@ class SkillLibrary:
             if r and r.content.strip():
                 parts.append(r.content.strip())
         text = "\n\n".join(parts)
-        if getattr(self, "detox_on_inject", True):
-            from .teacher import detox_skill_body, has_format_markers
-            if has_format_markers(text):
-                text, _n = detox_skill_body(text)
-        return text
+        return _detox_context(text, getattr(self, "detox_on_inject", True))
 
     def context_for_qa(self, family: str | None) -> str:
-        """Implementation of context for qa."""
+        """Return shared QA guidance with only the requested family section."""
         from .teacher import extract_family_section, remove_family_section
         body = self.shared.content or ""
         base = body
@@ -522,15 +527,11 @@ class SkillLibrary:
         if sec:
             parts.append(f"## Answer-type notes ({family})\n{sec}")
         text = "\n\n".join(parts)
-        if getattr(self, "detox_on_inject", True):
-            from .teacher import detox_skill_body, has_format_markers
-            if has_format_markers(text):
-                text, _n = detox_skill_body(text)
-        return text
+        return _detox_context(text, getattr(self, "detox_on_inject", True))
 
     def context_for_qa_v5(self, routed_id: str | None,
                           family: str | None) -> str:
-        """Implementation of context for qa v5."""
+        """Return QA guidance, an optional expert body, and family precedents."""
         from .teacher import extract_family_section, remove_family_section
         body = self.shared.content or ""
         base = body
@@ -553,11 +554,7 @@ class SkillLibrary:
             from .precedents import render_precedent_block
             parts.append(render_precedent_block(fam, cards))
         text = "\n\n".join(parts)
-        if getattr(self, "detox_on_inject", True):
-            from .teacher import detox_skill_body, has_format_markers
-            if has_format_markers(text):
-                text, _n = detox_skill_body(text)
-        return text
+        return _detox_context(text, getattr(self, "detox_on_inject", True))
 
     def snapshot_summary(self) -> dict:
         return {
@@ -569,7 +566,6 @@ class SkillLibrary:
                        for r in self.routed + self.dormant],
         }
 
-
     def eval_clone(self, *, shared_override: str | None = None,
                    routed_overrides: dict[str, dict] | None = None,
                    add_routed: list[dict] | None = None) -> "SkillLibrary":
@@ -580,53 +576,40 @@ class SkillLibrary:
         experts to inject (so the router can route to them during the gate).
         The clone shares NO mutable state with this library's persistent fields.
         """
-        import copy
         clone = SkillLibrary(self.out_root, self.kmax, self.m_birth, self.m_gate)
-        clone.shared = SharedSkill(
-            content=(self.shared.content if shared_override is None else shared_override),
-            version=self.shared.version, evidence=list(self.shared.evidence),
-            lineage=list(self.shared.lineage), last_epoch=self.shared.last_epoch,
-        )
-        overrides = routed_overrides or {}
+        clone.shared = copy.deepcopy(self.shared)
+        if shared_override is not None:
+            clone.shared.content = shared_override
+        overrides = copy.deepcopy(routed_overrides or {})
         clone.routed = []
         for r in self.routed:
+            cr = copy.deepcopy(r)
             if r.id in overrides:
-                o = overrides[r.id]
-                cr = RoutedSkill(
-                    id=r.id, content=o.get("content", r.content),
-                    route_card=o.get("route_card", r.route_card),
-                    signature_keywords=o.get("signature_keywords", r.signature_keywords),
-                    support_task_ids=list(r.support_task_ids), evidence=list(r.evidence),
-                    version=r.version, status="active", born_epoch=r.born_epoch,
-                    lineage=list(r.lineage), last_epoch=r.last_epoch,
-                    routing_hits=r.routing_hits, gate_accepts=r.gate_accepts,
-                    gate_rejects=r.gate_rejects,
-                    family=str(getattr(r, "family", "") or ""))
-            else:
-                cr = copy.deepcopy(r)
+                override = overrides[r.id]
+                cr.content = override.get("content", cr.content)
+                cr.route_card = override.get("route_card", cr.route_card)
+                cr.signature_keywords = override.get(
+                    "signature_keywords", cr.signature_keywords)
+                cr.status = "active"
             clone.routed.append(cr)
-        clone.dormant = [copy.deepcopy(r) for r in self.dormant]
+        clone.dormant = copy.deepcopy(self.dormant)
         for nr in (add_routed or []):
             sk = RoutedSkill(
                 id=nr["id"], content=nr["content"], route_card=nr.get("route_card", ""),
-                signature_keywords=nr.get("signature_keywords", []),
-                support_task_ids=list(nr.get("support_task_ids", [])),
+                signature_keywords=copy.deepcopy(nr.get("signature_keywords", [])),
+                support_task_ids=copy.deepcopy(nr.get("support_task_ids", [])),
                 born_epoch=nr.get("born_epoch", 0), version=1, status="active",
                 family=str(nr.get("family") or ""))
             clone.routed.append(sk)
-        clone.assignments = list(self.assignments)
+        clone.assignments = copy.deepcopy(self.assignments)
         clone.router_cache = ({} if routed_overrides or add_routed
-                              else dict(self.router_cache))
-        clone.meta = dict(self.meta)
+                              else copy.deepcopy(self.router_cache))
+        clone.meta = copy.deepcopy(self.meta)
         clone.detox_on_inject = getattr(self, "detox_on_inject", True)
         clone.runtime_signature = getattr(self, "runtime_signature", "")
         clone.sb_data_root = getattr(self, "sb_data_root", "")
         clone.router_mode = getattr(self, "router_mode", "")
-
-
-
-        clone.precedents = {k: [dict(c) for c in v]
-                            for k, v in (self.precedents or {}).items()}
+        clone.precedents = copy.deepcopy(self.precedents or {})
         return clone
 
     def full_clone(self) -> "SkillLibrary":
@@ -636,11 +619,6 @@ class SkillLibrary:
 def _approx_tokens(text: str) -> int:
     """Cheap token estimate (~4 chars/token)."""
     return max(1, len(text) // 4)
-
-
-
-
-
 
 
 PROTECTED_MARKERS = {

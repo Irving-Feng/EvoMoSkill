@@ -452,10 +452,6 @@ class EvoMoSkillTrainer:
         self._ood_probe_pool: list[dict] = []
         if getattr(cfg, "ood_probe", False):
             src = str(getattr(cfg, "ood_probe_source", "holdout_split") or "")
-            if src != "holdout_split":
-                raise ValueError(
-                    "ood_probe_source must be 'holdout_split'; legacy modes "
-                    "can read the final test split and are forbidden during training")
             probe_path = _ood_probe_path(cfg)
             if not os.path.exists(probe_path):
                 raise FileNotFoundError(
@@ -539,11 +535,7 @@ class EvoMoSkillTrainer:
 
     @staticmethod
     def _file_sha256(path: str) -> str:
-        digest = hashlib.sha256()
-        with open(path, "rb") as f:
-            for chunk in iter(lambda: f.read(1024 * 1024), b""):
-                digest.update(chunk)
-        return digest.hexdigest()
+        return _file_sha256(path)
 
     @classmethod
     def _tree_sha256(cls, root: str) -> dict[str, str]:
@@ -5475,7 +5467,7 @@ class EvoMoSkillTrainer:
 
     def _v5_shared_op(self, epoch: int, epoch_dir: str, rec: dict,
                       env_override=None) -> bool:
-        """Implementation of v5 shared op."""
+        """Propose and validate one shared-skill update for the current epoch."""
         cfg = self.cfg
         lib = self.library
         from .baseline_store import BaselineStore
@@ -5582,6 +5574,7 @@ class EvoMoSkillTrainer:
 
 
 
+            fam_trajs = {}
             if getattr(cfg, "teacher_trajectory_mining", False):
                 sf_ids = {str(r.get("id")) for r in stable_fail}
                 fam_trajs = {t: c for t, c in

@@ -34,7 +34,7 @@ _CARD_SUFFIX_PLACE = (" Only for goals with NO cool/hot/clean adjective "
 
 
 def _expert_family(library: SkillLibrary, rid: str) -> str:
-    """Implementation of expert family."""
+    """Return the explicit expert family or infer it from supporting tasks."""
     r = library.by_id(rid)
     if r is not None and str(getattr(r, "family", "") or ""):
         return str(r.family)
@@ -61,7 +61,7 @@ class Router:
         self.current_epoch: int = 0
 
     def set_jsonl(self, path: str | None) -> None:
-        """Implementation of set jsonl."""
+        """Set the optional JSONL routing audit destination."""
         self._jsonl_path = path
 
 
@@ -94,10 +94,17 @@ class Router:
         source = "none"
 
 
+        min_confidence = float(
+            getattr(cfg, "router_min_confidence", 0.0) or 0.0)
+        # Goal-only cache entries do not retain confidence, so gated calls
+        # must reroute rather than reuse an unqualified decision.
+        use_cache = cfg.router_cache and min_confidence <= 0.0
+
+
         rid = self._transform_adjective_guard(goal, library, cfg)
         if rid is not None:
             source = "guard"
-        elif cfg.router_cache:
+        elif use_cache:
             # Serialize only identical goals on the same library. The cached
             # sentinel "none" is a hit, not a reason to repeat an LLM call.
             with self._route_lock(library, key):
@@ -158,7 +165,7 @@ class Router:
         return rid
 
     def purge_guard_conflicts(self, library: SkillLibrary, cfg=None) -> int:
-        """Implementation of purge guard conflicts."""
+        """Drop cached routes that conflict with the transformation guard."""
         cfg = cfg or self.cfg
         if not getattr(cfg, "transform_adjective_guard", True):
             return 0
@@ -175,7 +182,7 @@ class Router:
 
     def _transform_adjective_guard(self, goal: str, library: SkillLibrary,
                                    cfg) -> str | None:
-        """Implementation of transform adjective guard."""
+        """Route transformation phrasing to a matching active family expert."""
         if not getattr(cfg, "transform_adjective_guard", True):
             return None
         m = _TRANSFORM_GOAL_RE.search(goal or "")
@@ -190,7 +197,7 @@ class Router:
 
     def route_many(self, tasks: list[dict], library: SkillLibrary,
                    workers: int = 32) -> list[str | None]:
-        """Route a batch in parallel (used at eval time)."""
+        """Route independent tasks concurrently while preserving input order."""
         out: list[str | None] = [None] * len(tasks)
         with ThreadPoolExecutor(max_workers=workers) as ex:
             futs = {ex.submit(self.route_top1, str(t.get("goal") or t.get("task_description") or ""),
@@ -211,13 +218,12 @@ class Router:
             return self._lexical(goal, library), "lexical"
         if mode == "knn":
             return self._knn(goal, library), "knn"
-        return self._llm(goal, cards, library)
-
+        return self._llm(goal, cards, library, cfg)
 
     def _llm(self, goal: str, cards: list[dict],
-             library: SkillLibrary | None) -> tuple[str | None, str]:
-
-
+             library: SkillLibrary | None, cfg=None) -> tuple[str | None, str]:
+        """Route with the effective per-call configuration, falling back safely."""
+        cfg = cfg or self.cfg
         lines = []
         from .sampler import same_family
         for c in cards:
@@ -234,11 +240,8 @@ class Router:
         user = (f"## Task Goal\n{goal or '(empty goal)'}\n\n"
                 f"## Route Cards\n{cards_block}\n\n"
                 f"Pick the single best routed_id (or 'none').")
-
-
-
-        min_conf = float(getattr(self.cfg, "router_min_confidence", 0.0) or 0.0)
-        allow_abstain = bool(getattr(self.cfg, "router_allow_abstain", False))
+        min_conf = float(getattr(cfg, "router_min_confidence", 0.0) or 0.0)
+        allow_abstain = bool(getattr(cfg, "router_allow_abstain", False))
         if min_conf > 0.0:
             user += ('\n\nAnswer JSON as {"routed_id": "...", "confidence": '
                      "0.0-1.0}. Use 'none' with high confidence when no card "
@@ -250,21 +253,13 @@ class Router:
                      "unrouted task is handled by the general shared "
                      "guidance, which is better than a wrong expert.")
         try:
-
-
-
-
-
-
-
-
             import os as _os
             _rt = _os.environ.get("EVOMOSKILL_ROUTER_TIMEOUT") or ""
             resp, _ = chat_optimizer(system=self._system, user=user,
                                      max_completion_tokens=1024, retries=3,
                                      stage="router",
                                      timeout=(float(_rt) if _rt else None),
-                                     temperature=getattr(self.cfg,
+                                     temperature=getattr(cfg,
                                                          "router_temperature",
                                                          None))
             data = extract_json(resp)
@@ -282,8 +277,6 @@ class Router:
                             r.id == rid for r in library.active):
                         return rid, "llm"
                     return self._lexical(goal, library), "llm_error_fallback"
-
-
 
                 if allow_abstain and (not rid or rid == "none"):
                     return None, "llm_none"

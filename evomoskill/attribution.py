@@ -204,10 +204,11 @@ def qa_classify_failure(r: dict, cfg) -> dict | None:
 
 
 def qa_goldform_stats(split_dir: str, max_examples: int = 0) -> str:
-    """Implementation of qa goldform stats."""
+    """Summarize train/validation gold forms, optionally adding a boundary lesson."""
     cache = getattr(qa_goldform_stats, "_cache", {})
-    if split_dir in cache:
-        return cache[split_dir]
+    cache_key = (split_dir, bool(max_examples))
+    if cache_key in cache:
+        return cache[cache_key]
     out = ""
     try:
         answers: list[str] = []
@@ -268,7 +269,7 @@ def qa_goldform_stats(split_dir: str, max_examples: int = 0) -> str:
             out = "\n".join(lines)
     except Exception:  # noqa: BLE001 — stats are advisory; never block teach
         out = ""
-    qa_goldform_stats._cache = {**cache, split_dir: out}
+    qa_goldform_stats._cache = {**cache, cache_key: out}
     return out
 
 

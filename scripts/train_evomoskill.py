@@ -278,7 +278,8 @@ def main() -> int:
         _fam_path = os.environ.get("EVOMOSKILL_SQ_FAMILY_MAP") or os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "..", "evomoskill", "data",
             "searchqa_family_map.json")
-        _fam_map = json.load(open(_fam_path))
+        with open(_fam_path, encoding="utf-8") as f:
+            _fam_map = json.load(f)
         for _it in train_items + val_items:
             _it.setdefault("gamefile", str(_it.get("id") or ""))
             _it["task_description"] = str(_it.get("question") or "")

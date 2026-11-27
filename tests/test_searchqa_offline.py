@@ -143,6 +143,32 @@ def test_searchqa_episode_end_to_end(tmp_path):
     bench_mod.set_bench("alfworld")
 
 
+def test_qa_goldform_stats_cache_separates_boundary_lesson_modes(
+        tmp_path, monkeypatch):
+    from evomoskill.attribution import qa_goldform_stats
+
+    train_dir = tmp_path / "train"
+    train_dir.mkdir()
+    (train_dir / "items.json").write_text(json.dumps([
+        {"id": "synthetic-1", "answers": ["Lincoln"]},
+        {"id": "synthetic-2", "answers": ["The Title", "1884"]},
+    ]), encoding="utf-8")
+    monkeypatch.setattr(qa_goldform_stats, "_cache", {}, raising=False)
+
+    plain = qa_goldform_stats(str(tmp_path), max_examples=0)
+    with_boundary = qa_goldform_stats(str(tmp_path), max_examples=1)
+    assert "GOLD-ANSWER FORM STATISTICS" in plain
+    assert "Boundary lesson:" not in plain
+    assert "Boundary lesson:" in with_boundary
+    assert with_boundary.startswith(plain)
+
+    qa_goldform_stats._cache.clear()
+    with_boundary_first = qa_goldform_stats(str(tmp_path), max_examples=1)
+    plain_second = qa_goldform_stats(str(tmp_path), max_examples=0)
+    assert with_boundary_first == with_boundary
+    assert plain_second == plain
+
+
 def test_searchqa_no_skill_miss():
     bench_mod.set_bench("searchqa")
     res = R.run_searchqa_batch_with_chatfn(

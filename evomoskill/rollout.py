@@ -915,12 +915,13 @@ def run_alfworld_batch_with_chatfn(
         env_meta.append({"gamefile": gamefile, "task_type": task_type,
                          "task_description": task_desc})
 
-    if skill_fn is not None and inject_skill:
+    if skill_fn is not None and inject_skill and max_steps > 0:
         skill_prompts = [_build_skill_prompt(skill_fn(env_meta[i]) or "") for i in range(env_num)]
     else:
         skill_prompts = [skill_prompt_const] * env_num
 
     conversations: list[list[dict]] = [[] for _ in range(env_num)]
+    fr_stats = {"total": 0, "steps": 0}
 
     for step_idx in range(max_steps):
         if all(env_dones):
