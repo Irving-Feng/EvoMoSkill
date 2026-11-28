@@ -11,7 +11,7 @@ python -m pip install -e ".[alfworld]"
 evomoskill-doctor
 ```
 
-The `alfworld` extra installs the simulator for the household-task quick start. Look for `EvoMoSkill doctor: OK` to confirm that Python can load the core dependencies and find the packaged prompts.
+The `alfworld` extra installs the simulator for the household-task quick start. Look for `EvoMoSkill doctor: OK` to confirm that Python can load the core modules checked by the doctor and that the packaged prompts are present.
 
 ## Choose dependencies for another workflow
 

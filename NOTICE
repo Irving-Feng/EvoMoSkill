@@ -7,6 +7,12 @@ Corporation and is distributed under the MIT License; see skillopt/LICENSE.
 The snapshot is included to keep EvoMoSkill's execution and evaluation
 interfaces reproducible. It is not a separate installation requirement.
 
+The ALFWorld runtime under skillopt/envs/alfworld/vendor/ includes a minimal
+vendored subset of SkillRL's agent_system package. SkillRL is available at
+https://github.com/NTU-LANTERN/SkillRL and is distributed under the Apache
+License, Version 2.0; see skillopt/envs/alfworld/vendor/LICENSE. Modifications
+in this snapshot are distributed under the same license for those files.
+
 Benchmark datasets, simulators, model weights, hosted-model credentials, and
 third-party tools are not relicensed by this repository. Users must obtain
 them separately and comply with their respective licenses and terms of use.

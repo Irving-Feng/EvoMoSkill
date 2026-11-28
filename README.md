@@ -87,7 +87,7 @@ A poor answer can have different causes. The student might follow the right expe
 
 ## Run a benchmark
 
-For a full ALFWorld run, use the same prepared games and a fresh directory. The paper configuration trains for six epochs. Select the library using validation games, then evaluate it on the unseen test games.
+For a full ALFWorld run, use the same prepared games and a fresh directory. The paper configuration trains for six epochs. Use validation performance to choose among runs or settings, then evaluate the selected run on the unseen test games.
 
 ```bash
 evomoskill-train --config configs/paper/alfworld.yaml \
@@ -98,7 +98,7 @@ evomoskill-eval --bench alfworld --lib_dir outputs/alfworld-full \
   --out_root outputs/alfworld-eval --max_steps 50 --max_tokens 16384
 ```
 
-Read `outputs/alfworld-eval/eval_summary.json` for the single-trial task success rate. [Training and evaluation guide](docs/REPRODUCTION.md)
+Read `outputs/alfworld-eval/eval_summary.json` for the single-trial task success rate in `unseen.evomoskill.hard_acc`. [Training and evaluation guide](docs/REPRODUCTION.md)
 
 | Benchmark | What to prepare |
 | --- | --- |
@@ -109,4 +109,4 @@ Read `outputs/alfworld-eval/eval_summary.json` for the single-trial task success
 
 [Library format](docs/guide/library.md) · [CLI reference](docs/reference/cli.md) · [Environment variables](docs/reference/environment.md)
 
-EvoMoSkill uses the [MIT License](LICENSE). The vendored SkillOpt runtime retains its [Microsoft MIT license](skillopt/LICENSE). See [NOTICE](NOTICE) for attribution.
+EvoMoSkill uses the [MIT License](LICENSE). The vendored SkillOpt runtime retains its [Microsoft MIT license](skillopt/LICENSE); the vendored SkillRL ALFWorld files retain their [Apache-2.0 license](skillopt/envs/alfworld/vendor/LICENSE). See [NOTICE](NOTICE) for attribution.

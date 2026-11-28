@@ -55,6 +55,12 @@ def test_built_distributions_preserve_runtime_and_testability():
         }
         with zipfile.ZipFile(wheel) as archive:
             wheel_files = set(archive.namelist())
+        assert "skillopt/envs/alfworld/vendor/LICENSE" in wheel_files
+        assert any(path.endswith(".dist-info/licenses/NOTICE") for path in wheel_files)
+        assert any(
+            path.endswith(".dist-info/licenses/skillopt/envs/alfworld/vendor/LICENSE")
+            for path in wheel_files
+        )
         for relative in configs | manifests:
             assert f"evomoskill/release/{relative}" in wheel_files
         for relative in prompts:
@@ -63,6 +69,8 @@ def test_built_distributions_preserve_runtime_and_testability():
         with tarfile.open(sdist) as archive:
             sdist_files = set(archive.getnames())
         prefix = sdist.name.removesuffix(".tar.gz")
+        assert f"{prefix}/skillopt/envs/alfworld/vendor/LICENSE" in sdist_files
+        assert f"{prefix}/NOTICE" in sdist_files
         for path in (source / "tests").glob("*.py"):
             assert f"{prefix}/tests/{path.name}" in sdist_files
 

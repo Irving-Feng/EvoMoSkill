@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "EvoMoSkill: evolving a mixture-of-skills for frozen LLM agents"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "skillopt/LICENSE"]
+license-files = ["LICENSE", "NOTICE", "skillopt/LICENSE", "skillopt/envs/alfworld/vendor/LICENSE"]
 requires-python = ">=3.10"
 authors = [{name = "EvoMoSkill authors"}]
 keywords = ["agent", "skill-evolution", "mixture-of-skills", "prompt-optimization", "LLM"]
@@ -30,6 +30,11 @@ dependencies = [
     "azure-core>=1.30.0",
     "httpx>=0.27.0",
 ]
+
+[project.urls]
+Repository = "https://github.com/Irving-Feng/EvoMoSkill"
+Issues = "https://github.com/Irving-Feng/EvoMoSkill/issues"
+Documentation = "https://github.com/Irving-Feng/EvoMoSkill/tree/main/docs"
 
 [project.optional-dependencies]
 alfworld = ["alfworld>=0.4.0", "gymnasium>=0.29.0", "omegaconf>=2.3.0"]
@@ -92,6 +97,7 @@ skillopt = [
     "envs/alfworld/prompts/rollout_with_history.md",
     "envs/alfworld/prompts/rollout_with_memory.md",
     "envs/alfworld/vendor/config_tw.yaml",
+    "envs/alfworld/vendor/LICENSE",
     "envs/spreadsheetbench/prompts/codegen_system.md",
     "envs/spreadsheetbench/prompts/critical_rules.md",
     "envs/spreadsheetbench/prompts/react_system.md",

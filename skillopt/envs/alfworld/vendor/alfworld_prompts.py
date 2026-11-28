@@ -1,4 +1,5 @@
 # Vendored from SkillRL (Apache-2.0 License)
+# Modified for EvoMoSkill's standalone runtime.
 
 
 from skillopt.prompts import load_prompt

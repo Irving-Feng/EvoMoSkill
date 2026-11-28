@@ -42,7 +42,7 @@ Use the literal temperature value `none` to let the server choose its default. F
 | `EVOMOSKILL_ROUTER_TIMEOUT` | Router timeout in seconds |
 | `EVOMOSKILL_EVAL_NOCHUNK` | Set to `1` for one SearchQA evaluation worker pool across all items |
 
-The training worker variables override CLI worker settings. Lower model and analyst concurrency if your model service rate-limits parallel requests.
+Explicit CLI worker options take precedence. These environment variables supply worker counts only when `--workers` or `--max_api_workers` is omitted. Lower model and analyst concurrency if your model service rate-limits parallel requests.
 
 ## Data and evaluation output
 
@@ -66,5 +66,6 @@ Set these in the shell that invokes `scripts/run_benchmark.sh` or `scripts/eval_
 | `EVOMOSKILL_OUT_ROOT` | Both | Output directory |
 | `EVOMOSKILL_SB_DATA_ROOT` | Evaluate | Workbook root passed to `--sb_data_root` |
 | `EVOMOSKILL_EVAL_MAX_TOKENS` | Evaluate | Completion-token cap |
+| `EVOMOSKILL_EVAL_MAX_STEPS` | Evaluate | Rollout step limit |
 | `EVOMOSKILL_EVAL_TRIALS` | Evaluate | Trials per evaluation condition |
 | `PYTHON` | Both | Python interpreter, default `python3` |

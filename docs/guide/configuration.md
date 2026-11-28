@@ -20,11 +20,11 @@ Edit `kmax` to change the active expert limit, `batch_size` to change the number
 
 1. The trainer starts with configuration defaults and applies the YAML.
 2. Explicit CLI paths select the data and output directories. `--smoke` sets smaller budgets. Other nonempty CLI overrides then take precedence over those presets.
-3. Supported environment overrides take precedence for the deployments, training worker counts and student token limit. The process environment takes precedence over values in `.env`. Set `EVOMOSKILL_ENV_FILE` to read a different file.
+3. Supported environment overrides configure the deployments and student token limit. Training worker variables supply values only when the corresponding CLI worker option is omitted. The process environment takes precedence over values in `.env`. Set `EVOMOSKILL_ENV_FILE` to read a different file.
 
-For example, if `EVOMOSKILL_WORKERS=8` is set in your shell or `.env`, `--workers 2` still resolves to eight environment workers. Change the variable itself to lower concurrency. `EVOMOSKILL_API_WORKERS` controls concurrency for model requests. [Environment variables](../reference/environment.md)
+For example, with `EVOMOSKILL_WORKERS=8`, `--workers 2` resolves to two environment workers; omit `--workers` to use eight. Likewise, explicit `--max_api_workers` takes precedence over the API and analyst worker variables. [Environment variables](../reference/environment.md)
 
-The evaluator takes its own CLI options. With `--load_run_config`, it also reads the supported routing and prompt-injection fields from `<library-directory>/config.json`. Specify the evaluation step and token limits separately. [Evaluation options](../reference/cli.md#evomoskill-eval)
+The evaluator takes its own CLI options. With `--load_run_config`, it restores supported model and endpoint settings, decoding and sampling options, the seed, data paths, rollout limits, routing and prompt-injection settings, and library-capacity settings from `<library-directory>/config.json`. Explicit evaluation CLI options such as `--target_base_url`, `--target_model`, `--max_steps`, `--max_tokens`, `--seed` and `--history_length` take precedence over the saved values. [Evaluation options](../reference/cli.md#evomoskill-eval)
 
 ## Supply starting instructions for SpreadsheetBench
 

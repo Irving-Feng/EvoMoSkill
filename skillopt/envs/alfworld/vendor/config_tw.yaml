@@ -1,3 +1,4 @@
+# Vendored from SkillRL (Apache-2.0 License); modified for EvoMoSkill.
 dataset:
   data_path: '$ALFWORLD_DATA/json_2.1.1/train'
   eval_id_data_path: '$ALFWORLD_DATA/json_2.1.1/valid_seen'    # null/None to disable

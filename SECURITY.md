@@ -2,7 +2,7 @@
 
 ## Report a vulnerability
 
-Contact the repository maintainers privately. Include the affected commit or package version, the command or component involved, steps to reproduce with synthetic inputs and the impact. Redact credentials and private task data from any excerpts. If a credential was exposed, revoke or rotate it with its provider.
+[Open a private security advisory on GitHub](https://github.com/Irving-Feng/EvoMoSkill/security/advisories/new). Include the affected commit or package version, the command or component involved, steps to reproduce with synthetic inputs and the impact. Do not open a public issue for an unpatched vulnerability. Redact credentials and private task data from any excerpts. If a credential was exposed, revoke or rotate it with its provider.
 
 ## Run agents and handle their outputs
 
