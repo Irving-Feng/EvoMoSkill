@@ -4,10 +4,11 @@
 
 **Evolving a Mixture-of-Skills for LLM Agents**
 
+[![arXiv](https://img.shields.io/badge/arXiv-2611.35621-B31B1B?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2611.35621)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![MIT license](https://img.shields.io/badge/License-MIT-287D66)](LICENSE)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Run a benchmark](#run-a-benchmark)
+[Paper](https://arxiv.org/abs/2611.35621) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Run a benchmark](#run-a-benchmark)
 
 </div>
 
@@ -108,5 +109,27 @@ Read `outputs/alfworld-eval/eval_summary.json` for the single-trial task success
 | [SkillLearnBench](benchmarks/SkillLearnBench/README.md) | Docker, task files and the benchmark's student and teacher services |
 
 [Library format](docs/guide/library.md) · [CLI reference](docs/reference/cli.md) · [Environment variables](docs/reference/environment.md)
+
+## Paper and citation
+
+**EvoMoSkill: Evolving a Mixture-of-Skills for LLM Agents**
+
+Kehua Feng, Yuqi Tang, Qiang Zhang, Keyan Ding, and Huajun Chen
+
+arXiv:2611.35621 (cs.CL), 2026 · [Abstract](https://arxiv.org/abs/2611.35621) · [PDF](https://arxiv.org/pdf/2611.35621)
+
+If you use EvoMoSkill in your research, please cite the paper:
+
+```bibtex
+@misc{feng2026evomoskillevolvingmixtureofskillsllm,
+  title={EvoMoSkill: Evolving a Mixture-of-Skills for LLM Agents},
+  author={Kehua Feng and Yuqi Tang and Qiang Zhang and Keyan Ding and Huajun Chen},
+  year={2026},
+  eprint={2611.35621},
+  archivePrefix={arXiv},
+  primaryClass={cs.CL},
+  url={https://arxiv.org/abs/2611.35621},
+}
+```
 
 EvoMoSkill uses the [MIT License](LICENSE). The vendored SkillOpt runtime retains its [Microsoft MIT license](skillopt/LICENSE); the vendored SkillRL ALFWorld files retain their [Apache-2.0 license](skillopt/envs/alfworld/vendor/LICENSE). See [NOTICE](NOTICE) for attribution.

@@ -1,7 +1,34 @@
 cff-version: 1.2.0
-message: "If you use EvoMoSkill, please cite this software."
+message: "If you use EvoMoSkill, please cite the paper below."
 title: "EvoMoSkill: Evolving a Mixture-of-Skills for LLM Agents"
+type: software
 authors:
-  - name: "EvoMoSkill authors"
+  - given-names: Kehua
+    family-names: Feng
+  - given-names: Yuqi
+    family-names: Tang
+  - given-names: Qiang
+    family-names: Zhang
+  - given-names: Keyan
+    family-names: Ding
+  - given-names: Huajun
+    family-names: Chen
 repository-code: "https://github.com/Irving-Feng/EvoMoSkill"
 license: MIT
+preferred-citation:
+  type: article
+  title: "EvoMoSkill: Evolving a Mixture-of-Skills for LLM Agents"
+  authors:
+    - given-names: Kehua
+      family-names: Feng
+    - given-names: Yuqi
+      family-names: Tang
+    - given-names: Qiang
+      family-names: Zhang
+    - given-names: Keyan
+      family-names: Ding
+    - given-names: Huajun
+      family-names: Chen
+  year: 2026
+  journal: "arXiv preprint arXiv:2611.35621"
+  url: "https://arxiv.org/abs/2611.35621"
